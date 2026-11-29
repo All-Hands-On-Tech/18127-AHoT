@@ -3,9 +3,9 @@ package org.firstinspires.ftc.teamcode.auxiliary;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
+/** Shared autonomous/teleop alliance selection for the new robot. */
 public final class Navigation {
-    private Navigation() {
-    }
+    private Navigation() {}
 
     public enum Alliance {
         RED("Red"),
@@ -22,16 +22,14 @@ public final class Navigation {
         }
     }
 
-    /** Init-time selection (X = blue, B = red, either gamepad). Static, so it survives Auto -> TeleOp. */
     public static final class AllianceSelector {
-        private static Alliance selected = null;
+        private static Alliance selected;
 
-        private AllianceSelector() {
-        }
+        private AllianceSelector() {}
 
-        public static void update(Gamepad g1, Gamepad g2) {
-            if ((g1 != null && g1.x) || (g2 != null && g2.x)) selected = Alliance.BLUE;
-            if ((g1 != null && g1.b) || (g2 != null && g2.b)) selected = Alliance.RED;
+        public static void update(Gamepad gamepad1, Gamepad gamepad2) {
+            if ((gamepad1 != null && gamepad1.x) || (gamepad2 != null && gamepad2.x)) selected = Alliance.BLUE;
+            if ((gamepad1 != null && gamepad1.b) || (gamepad2 != null && gamepad2.b)) selected = Alliance.RED;
         }
 
         public static Alliance get() {
@@ -39,9 +37,7 @@ public final class Navigation {
         }
 
         public static void addTelemetry(Telemetry telemetry) {
-            telemetry.addData("Alliance", selected == null
-                    ? "NO ALLIANCE SELECTED - aim disabled" : selected.getDisplayName());
-            telemetry.addData("Alliance select", "X = blue, B = red (either gamepad)");
+            telemetry.addData("Alliance", selected == null ? "Not selected" : selected.getDisplayName());
         }
     }
 }

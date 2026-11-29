@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.main;
+package org.firstinspires.ftc.teamcode.old.main;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
@@ -8,15 +8,17 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
-import org.firstinspires.ftc.teamcode.auxiliary.FlywheelController;
-import org.firstinspires.ftc.teamcode.auxiliary.Navigation;
-import org.firstinspires.ftc.teamcode.config.RobotConstants;
-import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+import org.firstinspires.ftc.teamcode.old.auxiliary.FlywheelController;
+import org.firstinspires.ftc.teamcode.old.auxiliary.Navigation;
+import org.firstinspires.ftc.teamcode.old.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.old.hardware.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@TeleOp(name = "Main: BBB Driver", group = "Main")
+@Disabled
+@TeleOp(name = "UNUSED: Old Main Driver", group = "Unused")
 public class MainTeleOp extends OpMode {
 
     // Aim points (field inches): red = 0-1, blue = 2-3.

@@ -1,10 +1,10 @@
-package org.firstinspires.ftc.teamcode.auxiliary;
+package org.firstinspires.ftc.teamcode.old.auxiliary;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
-import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.old.config.RobotConstants;
 
 /** Thin wrapper around the motor controller's built-in velocity loop. */
 public class FlywheelController {
