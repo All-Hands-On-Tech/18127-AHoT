@@ -20,10 +20,10 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 public class Constants {
 
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("");
-        c.frontRightName.set("");
-        c.backLeftName.set("");
-        c.backRightName.set("");
+        c.frontLeftName.set("front_left");
+        c.frontRightName.set("front_right");
+        c.backLeftName.set("back_left");
+        c.backRightName.set("back_right");
         c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
@@ -31,7 +31,7 @@ public class Constants {
     });
 
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
-        c.name.set("");
+        c.name.set("pinpoint");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         c.xPodOffset.set(0.0);
         c.yPodOffset.set(0.0);
