@@ -18,7 +18,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 /** Pedro Pathing values are intentionally reset until this robot is tuned. */
 public class Constants {
-
+/*
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set("front_left");
         c.frontRightName.set("front_right");
@@ -64,4 +64,6 @@ public class Constants {
                 new Foresight(foresightConfig)
         );
     }
+
+ */
 }

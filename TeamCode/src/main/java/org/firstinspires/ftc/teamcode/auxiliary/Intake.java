@@ -1,11 +1,12 @@
 package org.firstinspires.ftc.teamcode.auxiliary;
 
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Two intake motors that can each be run on their own. */
+/** Two intake motors driven together for intake/transfer. */
 public class Intake {
     private final DcMotorEx first;
     private final DcMotorEx second;
@@ -15,16 +16,17 @@ public class Intake {
         second = hardware.intakeSecondary;
     }
 
-    public void update(boolean runFirst, boolean runSecond) {
-        run(first, runFirst);
-        run(second, runSecond);
+    /** Power in range [-1, 1], positive pulls game elements in. */
+    public void update(double power) {
+        run(first, power);
+        run(second, power);
     }
 
-    private static void run(DcMotorEx motor, boolean on) {
-        if (motor != null) motor.setPower(on ? RobotConstants.INTAKE_POWER : 0.0);
+    private static void run(DcMotorEx motor, double power) {
+        if (motor != null) motor.setPower(Range.clip(power, -1.0, 1.0) * RobotConstants.INTAKE_POWER);
     }
 
     public void stop() {
-        update(false, false);
+        update(0.0);
     }
 }

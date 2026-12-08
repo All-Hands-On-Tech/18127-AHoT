@@ -1,30 +1,46 @@
 package org.firstinspires.ftc.teamcode.auxiliary;
 
-import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Flower ramp on two continuous servos that always spin in opposite directions. */
+/** Flower ramp on position servos with tunable up/down setpoints. */
 public class FlowerMech {
-    private final CRServo first;
-    private final CRServo second;
+    private final Servo left;
+    private final Servo right;
 
     public FlowerMech(RobotHardware hardware) {
-        first = hardware.flowerServoLeft;
-        second = hardware.flowerServoRight;
+        left = hardware.flowerServoLeft;
+        right = hardware.flowerServoRight;
+        setUp();
     }
 
-    /** Moves only while a button is held; down wins if both are pressed. */
+    /** Moves to configured positions; down wins if both are pressed. */
     public void update(boolean rampDown, boolean rampUp) {
-        double power = rampDown ? RobotConstants.FLOWER_POWER
-                : rampUp ? -RobotConstants.FLOWER_POWER
-                : 0.0;
-        if (first != null) first.setPower(power);
-        if (second != null) second.setPower(-power);
+        if (rampDown) {
+            setDown();
+        } else if (rampUp) {
+            setUp();
+        }
+    }
+
+    private void setDown() {
+        setPosition(left, RobotConstants.FLOWER_LEFT_DOWN_POSITION);
+        setPosition(right, RobotConstants.FLOWER_RIGHT_DOWN_POSITION);
+    }
+
+    private void setUp() {
+        setPosition(left, RobotConstants.FLOWER_LEFT_UP_POSITION);
+        setPosition(right, RobotConstants.FLOWER_RIGHT_UP_POSITION);
+    }
+
+    private static void setPosition(Servo servo, double position) {
+        if (servo != null) servo.setPosition(Range.clip(position, 0.0, 1.0));
     }
 
     public void stop() {
-        update(false, false);
+        // Position servos hold last commanded target.
     }
 }

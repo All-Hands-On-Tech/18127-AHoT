@@ -28,7 +28,12 @@ public class Shooter {
     }
 
     public void toggle() {
-        enabled = !enabled;
+        setEnabled(!enabled);
+    }
+
+    public void setEnabled(boolean enabled) {
+        if (this.enabled == enabled) return;
+        this.enabled = enabled;
         integral = 0.0;
         lastError = RobotConstants.SHOOTER_TARGET_VELOCITY;
         timer.reset();
