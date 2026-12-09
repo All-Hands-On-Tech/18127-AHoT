@@ -3,28 +3,34 @@ package org.firstinspires.ftc.teamcode.auxiliary;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.IntakeConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Two intake motors driven together for intake/transfer. */
+/** Two intake stages driven together, each with its own power and direction. */
 public class Intake {
-    private final DcMotorEx first;
-    private final DcMotorEx second;
+    private final DcMotorEx stage1;
+    private final DcMotorEx stage2;
+    private double stage1Power;
+    private double stage2Power;
 
     public Intake(RobotHardware hardware) {
-        first = hardware.intakePrimary;
-        second = hardware.intakeSecondary;
+        stage1 = hardware.intakeStage1;
+        stage2 = hardware.intakeStage2;
     }
 
-    /** Power in range [-1, 1], positive pulls game elements in. */
-    public void update(double power) {
-        run(first, power);
-        run(second, power);
+    /** Command in range [-1, 1], positive pulls game elements in. */
+    public void update(double command) {
+        command = Range.clip(command, -1.0, 1.0);
+        RobotHardware.setReversed(stage1, IntakeConfig.STAGE_1_REVERSED);
+        RobotHardware.setReversed(stage2, IntakeConfig.STAGE_2_REVERSED);
+        stage1Power = command * IntakeConfig.STAGE_1_POWER;
+        stage2Power = command * IntakeConfig.STAGE_2_POWER;
+        if (stage1 != null) stage1.setPower(Range.clip(stage1Power, -1.0, 1.0));
+        if (stage2 != null) stage2.setPower(Range.clip(stage2Power, -1.0, 1.0));
     }
 
-    private static void run(DcMotorEx motor, double power) {
-        if (motor != null) motor.setPower(Range.clip(power, -1.0, 1.0) * RobotConstants.INTAKE_POWER);
-    }
+    public double getStage1Power() { return stage1Power; }
+    public double getStage2Power() { return stage2Power; }
 
     public void stop() {
         update(0.0);

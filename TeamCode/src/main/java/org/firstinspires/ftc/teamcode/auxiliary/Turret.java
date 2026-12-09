@@ -1,46 +1,37 @@
 package org.firstinspires.ftc.teamcode.auxiliary;
 
 import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
 
-import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/**
- * Free-spinning turret on two continuous servos that turn in opposite directions.
- * Angles are radians, zero is robot-forward, positive is counter-clockwise.
- */
+/** Two continuous servos. D-pad left or right turns them; let go and they stop. */
 public class Turret {
-    private final CRServo first;
-    private final CRServo second;
-    private final DcMotorEx encoder;
+    private final CRServo left;
+    private final CRServo right;
+    private double leftPower;
+    private double rightPower;
 
     public Turret(RobotHardware hardware) {
-        first = hardware.turretServoLeft;
-        second = hardware.turretServoRight;
-        encoder = hardware.turretEncoder;
+        left = hardware.turretServoLeft;
+        right = hardware.turretServoRight;
     }
 
-    /** Manual turret control. Left and right commands are mutually exclusive. */
-    public void updateManual(boolean left, boolean right) {
-        double base = RobotConstants.TURRET_MANUAL_POWER * RobotConstants.TURRET_POWER_SIGN;
-        double power = left ? -base : right ? base : 0.0;
-        setPower(power);
+    public void update(boolean dpadLeft, boolean dpadRight) {
+        double power = 0.0;
+        if (dpadLeft && !dpadRight) power = -TurretConfig.POWER;
+        if (dpadRight && !dpadLeft) power = TurretConfig.POWER;
+
+        leftPower = power;
+        rightPower = TurretConfig.RIGHT_REVERSED ? -power : power;
+        if (left != null) left.setPower(leftPower);
+        if (right != null) right.setPower(rightPower);
     }
 
-    public double getAngle() {
-        if (encoder == null) return 0.0;
-        double ticks = encoder.getCurrentPosition();
-        if (RobotConstants.TURRET_ENCODER_REVERSED) ticks = -ticks;
-        return ticks / RobotConstants.TURRET_TICKS_PER_REV * 2.0 * Math.PI;
-    }
-
-    private void setPower(double power) {
-        if (first != null) first.setPower(power);
-        if (second != null) second.setPower(-power);
-    }
+    public double getLeftPower() { return leftPower; }
+    public double getRightPower() { return rightPower; }
 
     public void stop() {
-        setPower(0.0);
+        update(false, false);
     }
 }

@@ -3,44 +3,37 @@ package org.firstinspires.ftc.teamcode.auxiliary;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.BlockerConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Blocker on position servos with tunable open/closed setpoints. */
+/** Blocker on one position servo. Each button press toggles between up and down. */
 public class Blocker {
-    private final Servo left;
-    private final Servo right;
+    private final Servo servo;
+    private boolean up;
+    private boolean wasPressed;
 
     public Blocker(RobotHardware hardware) {
-        left = hardware.blockerServoLeft;
-        right = hardware.blockerServoRight;
-        setClosed();
+        servo = hardware.blockerServo;
+        up = BlockerConfig.START_UP;
+        apply();
     }
 
-    /** Closed wins if both are pressed. */
-    public void update(boolean open, boolean closed) {
-        if (closed) {
-            setClosed();
-        } else if (open) {
-            setOpen();
-        }
+    /** Pass the raw button; the toggle only fires on the press, not while it is held. */
+    public void update(boolean togglePressed) {
+        if (togglePressed && !wasPressed) up = !up;
+        wasPressed = togglePressed;
+        apply(); // every loop, so Dashboard position changes show up right away
     }
 
-    private void setOpen() {
-        setPosition(left, RobotConstants.BLOCKER_LEFT_OPEN_POSITION);
-        setPosition(right, RobotConstants.BLOCKER_RIGHT_OPEN_POSITION);
+    private void apply() {
+        if (servo == null) return;
+        double target = up ? BlockerConfig.POSITION_UP : BlockerConfig.POSITION_DOWN;
+        servo.setPosition(Range.clip(target, 0.0, 1.0));
     }
 
-    private void setClosed() {
-        setPosition(left, RobotConstants.BLOCKER_LEFT_CLOSED_POSITION);
-        setPosition(right, RobotConstants.BLOCKER_RIGHT_CLOSED_POSITION);
-    }
-
-    private static void setPosition(Servo servo, double position) {
-        if (servo != null) servo.setPosition(Range.clip(position, 0.0, 1.0));
-    }
+    public boolean isUp() { return up; }
 
     public void stop() {
-        // Position servos hold last commanded target.
+        // Position servo holds its last target.
     }
 }
