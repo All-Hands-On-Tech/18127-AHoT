@@ -8,7 +8,10 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 import org.firstinspires.ftc.teamcode.auxiliary.Blocker;
 import org.firstinspires.ftc.teamcode.auxiliary.FlowerMech;
@@ -19,15 +22,17 @@ import org.firstinspires.ftc.teamcode.config.DriveConfig;
 import org.firstinspires.ftc.teamcode.config.IntakeConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
+import java.util.Locale;
+
 /**
  * Driver 1: left stick drive, right stick turn, right trigger intake in,
  * left trigger intake out, right bumper shooter on.
- * Driver 2: dpad left/right turret, X flower down, Y flower up,
- * A toggles the blocker up/down.
- *
+ * Driver 2: dpad left/right turret, B toggles turret hold position (test), X flower down,
+ * Y flower up, A toggles the blocker up/down.
  * Tuning lives in the Dashboard config pages 00 through 06.
  */
 @TeleOp(name = "Drive: New Robot", group = "Main")
+@SuppressWarnings("unused")
 public class NewRobotDrive extends OpMode {
     private RobotHardware hardware;
     private Intake intake;
@@ -36,6 +41,8 @@ public class NewRobotDrive extends OpMode {
     private FlowerMech flower;
     private Blocker blocker;
     private String missing = "";
+    private boolean turretHold;
+    private boolean lastB;
 
     @Override
     public void init() {
@@ -61,6 +68,7 @@ public class NewRobotDrive extends OpMode {
 
     @Override
     public void loop() {
+        if (hardware.pinpoint != null) hardware.pinpoint.update();
         updateDrive();
         updateMechanisms();
         updateTelemetry();
@@ -97,7 +105,9 @@ public class NewRobotDrive extends OpMode {
         shooter.setEnabled(gamepad1.right_bumper);
         shooter.update();
 
-        turret.update(gamepad2.dpad_left, gamepad2.dpad_right);
+        if (gamepad2.b && !lastB) turretHold = !turretHold;
+        lastB = gamepad2.b;
+        turret.update(gamepad2.dpad_left, gamepad2.dpad_right, turretHold);
         flower.update(gamepad2.x, gamepad2.y);
         blocker.update(gamepad2.a);
     }
@@ -108,11 +118,31 @@ public class NewRobotDrive extends OpMode {
         telemetry.addData("Blocker (A)", blocker.isUp() ? "UP" : "DOWN");
         telemetry.addData("Flower (X down, Y up)", flower.isDown() ? "DOWN" : "UP");
         telemetry.addData("Turret power L/R (dpad)",
-                String.format("%+.2f / %+.2f", turret.getLeftPower(), turret.getRightPower()));
+                String.format(Locale.US, "%+.2f / %+.2f", turret.getLeftPower(), turret.getRightPower()));
+        showPosition();
+        telemetry.addData("Turret hold (B)", !turretHold ? "OFF"
+                : turret.canHoldPosition() ? (turret.isHolding() ? "HOLDING" : "manual - re-aims on release")
+                : "NEEDS pinpoint + turret encoder");
+        telemetry.addData("Turret angle deg (+ = right) / encoder ticks", String.format(Locale.US, "%+.1f / %+.0f",
+                turret.getTurretAngleDeg(), turret.getEncoderTicks()));
+        telemetry.addData("Hold error deg / robot spin deg/s", String.format(Locale.US, "%+.1f / %+.1f",
+                turret.getHoldErrorDeg(), turret.getRobotSpinDegPerSec()));
         telemetry.addData("Intake stage 1", stageStatus(hardware.intakeStage1, intake.getStage1Power()));
         telemetry.addData("Intake stage 2", stageStatus(hardware.intakeStage2, intake.getStage2Power()));
         telemetry.addData("Shooter (hold RB)", shooter.isEnabled() ? "ON" : "OFF");
         telemetry.update();
+    }
+
+    /** Where the Pinpoint thinks the robot is: X/Y in inches from the start point, heading in degrees (+ = left). */
+    private void showPosition() {
+        if (hardware.pinpoint == null) {
+            telemetry.addData("Robot position", "NO PINPOINT in robot config");
+            return;
+        }
+        Pose2D pose = hardware.pinpoint.getPosition();
+        telemetry.addData("Robot X / Y (in)", String.format(Locale.US, "%+.1f / %+.1f",
+                pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH)));
+        telemetry.addData("Robot heading (deg, + = left)", String.format(Locale.US, "%+.1f", pose.getHeading(AngleUnit.DEGREES)));
     }
 
     private void showMissing() {
@@ -128,7 +158,7 @@ public class NewRobotDrive extends OpMode {
         if (motor == null) return "NOT IN ROBOT CONFIG";
         if (Math.abs(power) < 0.01) return "off";
         double amps = motor.getCurrent(CurrentUnit.AMPS);
-        return String.format("%+.2f  %.1f A%s", power, amps,
+        return String.format(Locale.US, "%+.2f  %.1f A%s", power, amps,
                 amps < 0.05 ? "   NO POWER - check wire/port" : "");
     }
 

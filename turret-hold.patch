@@ -1,0 +1,298 @@
+diff --git a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/auxiliary/Turret.java b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/auxiliary/Turret.java
+index cb0e591..f39e616 100644
+--- a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/auxiliary/Turret.java
++++ b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/auxiliary/Turret.java
+@@ -1,37 +1,139 @@
+ package org.firstinspires.ftc.teamcode.auxiliary;
+ 
++import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+ import com.qualcomm.robotcore.hardware.CRServo;
++import com.qualcomm.robotcore.hardware.DcMotorEx;
++import com.qualcomm.robotcore.util.Range;
+ 
++import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+ import org.firstinspires.ftc.teamcode.config.TurretConfig;
+ import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+ 
+-/** Two continuous servos. D-pad left or right turns them; let go and they stop. */
++/**
++ * Two continuous servos. D-pad left or right turns them; let go and they stop.
++ * Hold position keeps the turret pointing the same field direction while the robot rotates:
++ * the Pinpoint gives robot heading, the Through Bore encoder gives turret angle.
++ * Angles are radians, positive counter-clockwise.
++ */
+ public class Turret {
+     private final CRServo left;
+     private final CRServo right;
++    private final DcMotorEx encoder;
++    private final GoBildaPinpointDriver pinpoint;
++
+     private double leftPower;
+     private double rightPower;
+ 
++    private boolean holding;
++    private double encoderZeroTicks;
++    private double targetFieldAngle; // turret angle + robot heading, captured when hold starts
++    private double turretAngle;
++    private double robotHeading;
++    private double holdError;
++
+     public Turret(RobotHardware hardware) {
+         left = hardware.turretServoLeft;
+         right = hardware.turretServoRight;
++        encoder = hardware.turretEncoder;
++        pinpoint = hardware.pinpoint;
++        if (encoder != null) encoderZeroTicks = encoder.getCurrentPosition();
+     }
+ 
++    /** Manual only: dpad left/right, no hold. */
+     public void update(boolean dpadLeft, boolean dpadRight) {
+-        double power = 0.0;
+-        if (dpadLeft && !dpadRight) power = -TurretConfig.POWER;
+-        if (dpadRight && !dpadLeft) power = TurretConfig.POWER;
++        update(dpadLeft, dpadRight, false);
++    }
++
++    /**
++     * Dpad always wins. With holdEnabled and no dpad, the turret counter-rotates against the robot.
++     * Hold re-aims at wherever the turret was left after each manual move.
++     */
++    public void update(boolean dpadLeft, boolean dpadRight, boolean holdEnabled) {
++        if (pinpoint != null) pinpoint.update();
++        readSensors();
++
++        double manual = 0.0;
++        if (dpadLeft && !dpadRight) manual = -TurretConfig.POWER;
++        if (dpadRight && !dpadLeft) manual = TurretConfig.POWER;
++
++        double power = manual;
++        if (!holdEnabled || !canHold()) {
++            holding = false;
++            holdError = 0.0;
++        } else if (manual != 0.0) {
++            holding = false; // re-capture the target once the driver lets go
++            holdError = 0.0;
++        } else {
++            if (!holding) {
++                targetFieldAngle = turretAngle + robotHeading;
++                holding = true;
++            }
++            power = holdPower();
++        }
++        drive(power);
++    }
++
++    private boolean canHold() {
++        return encoder != null && pinpoint != null;
++    }
++
++    private void readSensors() {
++        if (pinpoint != null) robotHeading = pinpoint.getHeading(AngleUnit.RADIANS);
++        if (encoder != null) {
++            double ticks = encoder.getCurrentPosition() - encoderZeroTicks;
++            double turretRevs = ticks / TurretConfig.ENCODER_TICKS_PER_REV / TurretConfig.ENCODER_REVS_PER_TURRET_REV;
++            turretAngle = turretRevs * 2.0 * Math.PI * (TurretConfig.ENCODER_REVERSED ? -1.0 : 1.0);
++        }
++    }
++
++    private double holdPower() {
++        // Turret must turn opposite to the robot so the field direction stays put.
++        double desired = targetFieldAngle - robotHeading;
++        holdError = wrap(desired - turretAngle);
++
++        if (Math.abs(Math.toDegrees(holdError)) < TurretConfig.HOLD_DEADBAND_DEG) return 0.0;
++
++        double power = Range.clip(holdError * TurretConfig.HOLD_KP,
++                -TurretConfig.HOLD_MAX_POWER, TurretConfig.HOLD_MAX_POWER);
++        if (TurretConfig.HOLD_OUTPUT_REVERSED) power = -power;
++
++        // Stop pushing into the travel limit.
++        double limit = Math.toRadians(TurretConfig.LIMIT_DEG);
++        double towardPositive = TurretConfig.HOLD_OUTPUT_REVERSED ? -power : power;
++        if (turretAngle >= limit && towardPositive > 0) return 0.0;
++        if (turretAngle <= -limit && towardPositive < 0) return 0.0;
++        return power;
++    }
+ 
++    private void drive(double power) {
+         leftPower = power;
+         rightPower = TurretConfig.RIGHT_REVERSED ? -power : power;
+         if (left != null) left.setPower(leftPower);
+         if (right != null) right.setPower(rightPower);
+     }
+ 
++    private static double wrap(double angle) {
++        while (angle > Math.PI) angle -= 2.0 * Math.PI;
++        while (angle < -Math.PI) angle += 2.0 * Math.PI;
++        return angle;
++    }
++
++    /** Zero the turret angle at its current position (also clears any hold target). */
++    public void zeroAngle() {
++        if (encoder != null) encoderZeroTicks = encoder.getCurrentPosition();
++        holding = false;
++    }
++
++    public boolean isHolding() { return holding; }
++    public boolean canHoldPosition() { return canHold(); }
++    public double getTurretAngleDeg() { return Math.toDegrees(turretAngle); }
++    public double getRobotHeadingDeg() { return Math.toDegrees(robotHeading); }
++    public double getHoldErrorDeg() { return Math.toDegrees(holdError); }
+     public double getLeftPower() { return leftPower; }
+     public double getRightPower() { return rightPower; }
+ 
+     public void stop() {
+-        update(false, false);
++        holding = false;
++        drive(0.0);
+     }
+ }
+diff --git a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java
+index a5bdc2f..6638af4 100644
+--- a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java
++++ b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java
+@@ -20,6 +20,10 @@ public final class HardwareNames {
+ 
+     public static String TURRET_SERVO_LEFT = "turretleft";
+     public static String TURRET_SERVO_RIGHT = "turretright";
++    /** REV Through Bore encoder; it shares the back_left motor port, so this is the name for that port. */
++    public static String TURRET_ENCODER = "3";
++
++    public static String PINPOINT = "pinpoint";
+ 
+     public static String FLOWER_SERVO_LEFT = "flowerleft";
+     public static String FLOWER_SERVO_RIGHT = "flowerright";
+diff --git a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/TurretConfig.java b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/TurretConfig.java
+index 8d57dfa..b755690 100644
+--- a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/TurretConfig.java
++++ b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/TurretConfig.java
+@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.config;
+ 
+ import com.acmerobotics.dashboard.config.Config;
+ 
+-/** Turret manual control (driver 2 dpad left/right). Changes apply live. */
++/** Turret manual control (driver 2 dpad left/right) and hold position (driver 2 B). Changes apply live. */
+ @Config("04 Turret")
+ public final class TurretConfig {
+     private TurretConfig() {}
+@@ -10,6 +10,32 @@ public final class TurretConfig {
+     /** Power for the dpad buttons; 1.0 is full power. */
+     public static double POWER = 1.0;
+ 
+-    /** Set true if the right servo must run opposite to the left. */
+-    public static boolean RIGHT_REVERSED = true;
++    /** Both servos spin the same way for the turret. Set true only if one must run opposite. */
++    public static boolean RIGHT_REVERSED = false;
++
++    // ---- Hold position (turret keeps pointing the same field direction while the robot rotates) ----
++
++    /** REV Through Bore counts per encoder revolution. */
++    public static double ENCODER_TICKS_PER_REV = 8192;
++
++    /** Encoder revolutions per one turret revolution (gear ratio from turret to encoder). */
++    public static double ENCODER_REVS_PER_TURRET_REV = 1.0;
++
++    /** Flip if the turret angle goes the wrong way (positive = counter-clockwise, same as robot heading). */
++    public static boolean ENCODER_REVERSED = false;
++
++    /** Proportional gain: servo power per radian of error. */
++    public static double HOLD_KP = 1.5;
++
++    /** Largest power hold may use. */
++    public static double HOLD_MAX_POWER = 0.6;
++
++    /** Hold stops correcting inside this error, in degrees. */
++    public static double HOLD_DEADBAND_DEG = 1.0;
++
++    /** Flip if the turret runs away instead of correcting (servo direction vs. encoder direction). */
++    public static boolean HOLD_OUTPUT_REVERSED = false;
++
++    /** Hold will not drive the turret past this angle either side of where it started, in degrees. */
++    public static double LIMIT_DEG = 180.0;
+ }
+diff --git a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/drive/NewRobotDrive.java b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/drive/NewRobotDrive.java
+index 49432e3..f4357b0 100644
+--- a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/drive/NewRobotDrive.java
++++ b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/drive/NewRobotDrive.java
+@@ -22,8 +22,8 @@ import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+ /**
+  * Driver 1: left stick drive, right stick turn, right trigger intake in,
+  * left trigger intake out, right bumper shooter on.
+- * Driver 2: dpad left/right turret, X flower down, Y flower up,
+- * A toggles the blocker up/down.
++ * Driver 2: dpad left/right turret, B toggles turret hold position (test), X flower down,
++ * Y flower up, A toggles the blocker up/down.
+  *
+  * Tuning lives in the Dashboard config pages 00 through 06.
+  */
+@@ -36,6 +36,8 @@ public class NewRobotDrive extends OpMode {
+     private FlowerMech flower;
+     private Blocker blocker;
+     private String missing = "";
++    private boolean turretHold;
++    private boolean lastB;
+ 
+     @Override
+     public void init() {
+@@ -97,7 +99,9 @@ public class NewRobotDrive extends OpMode {
+         shooter.setEnabled(gamepad1.right_bumper);
+         shooter.update();
+ 
+-        turret.update(gamepad2.dpad_left, gamepad2.dpad_right);
++        if (gamepad2.b && !lastB) turretHold = !turretHold;
++        lastB = gamepad2.b;
++        turret.update(gamepad2.dpad_left, gamepad2.dpad_right, turretHold);
+         flower.update(gamepad2.x, gamepad2.y);
+         blocker.update(gamepad2.a);
+     }
+@@ -109,6 +113,11 @@ public class NewRobotDrive extends OpMode {
+         telemetry.addData("Flower (X down, Y up)", flower.isDown() ? "DOWN" : "UP");
+         telemetry.addData("Turret power L/R (dpad)",
+                 String.format("%+.2f / %+.2f", turret.getLeftPower(), turret.getRightPower()));
++        telemetry.addData("Turret hold (B)", !turretHold ? "OFF"
++                : turret.canHoldPosition() ? (turret.isHolding() ? "HOLDING" : "manual - re-aims on release")
++                : "NEEDS pinpoint + turret encoder");
++        telemetry.addData("Turret angle / robot heading / error (deg)", String.format("%+.1f / %+.1f / %+.1f",
++                turret.getTurretAngleDeg(), turret.getRobotHeadingDeg(), turret.getHoldErrorDeg()));
+         telemetry.addData("Intake stage 1", stageStatus(hardware.intakeStage1, intake.getStage1Power()));
+         telemetry.addData("Intake stage 2", stageStatus(hardware.intakeStage2, intake.getStage2Power()));
+         telemetry.addData("Shooter (hold RB)", shooter.isEnabled() ? "ON" : "OFF");
+diff --git a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/hardware/RobotHardware.java b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/hardware/RobotHardware.java
+index 436963d..801cb34 100644
+--- a/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/hardware/RobotHardware.java
++++ b/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/hardware/RobotHardware.java
+@@ -1,5 +1,6 @@
+ package org.firstinspires.ftc.teamcode.hardware;
+ 
++import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+ import com.qualcomm.robotcore.hardware.CRServo;
+ import com.qualcomm.robotcore.hardware.DcMotor;
+ import com.qualcomm.robotcore.hardware.DcMotorEx;
+@@ -29,6 +30,9 @@ public class RobotHardware {
+     public final Servo flowerServoLeft;
+     public final Servo flowerServoRight;
+     public final Servo blockerServo;
++    /** Through Bore encoder on the back_left port. Falls back to the back_left motor object if not found by name. */
++    public final DcMotorEx turretEncoder;
++    public final GoBildaPinpointDriver pinpoint;
+ 
+     public RobotHardware(HardwareMap map) {
+         frontLeft = map.tryGet(DcMotorEx.class, HardwareNames.DRIVE_FRONT_LEFT);
+@@ -44,6 +48,9 @@ public class RobotHardware {
+         flowerServoLeft = map.tryGet(Servo.class, HardwareNames.FLOWER_SERVO_LEFT);
+         flowerServoRight = map.tryGet(Servo.class, HardwareNames.FLOWER_SERVO_RIGHT);
+         blockerServo = map.tryGet(Servo.class, HardwareNames.BLOCKER_SERVO);
++        DcMotorEx encoder = map.tryGet(DcMotorEx.class, HardwareNames.TURRET_ENCODER);
++        turretEncoder = encoder != null ? encoder : backLeft;
++        pinpoint = map.tryGet(GoBildaPinpointDriver.class, HardwareNames.PINPOINT);
+ 
+         configureMotor(frontLeft, DcMotor.ZeroPowerBehavior.BRAKE);
+         configureMotor(frontRight, DcMotor.ZeroPowerBehavior.BRAKE);
+@@ -95,6 +102,7 @@ public class RobotHardware {
+         check(sb, flowerServoLeft, HardwareNames.FLOWER_SERVO_LEFT);
+         check(sb, flowerServoRight, HardwareNames.FLOWER_SERVO_RIGHT);
+         check(sb, blockerServo, HardwareNames.BLOCKER_SERVO);
++        check(sb, pinpoint, HardwareNames.PINPOINT);
+         return sb.toString();
+     }
+ 

@@ -20,6 +20,10 @@ public final class HardwareNames {
 
     public static String TURRET_SERVO_LEFT = "turretleft";
     public static String TURRET_SERVO_RIGHT = "turretright";
+    /** REV Through Bore encoder; it shares the back_left motor port, so this is the name for that port. */
+    public static String TURRET_ENCODER = "3";
+
+    public static String PINPOINT = "pinpoint";
 
     public static String FLOWER_SERVO_LEFT = "flowerleft";
     public static String FLOWER_SERVO_RIGHT = "flowerright";
