@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.auxiliary.Shooter;
 import org.firstinspires.ftc.teamcode.auxiliary.Turret;
 import org.firstinspires.ftc.teamcode.config.DriveConfig;
 import org.firstinspires.ftc.teamcode.config.IntakeConfig;
+import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
 import java.util.Locale;
@@ -27,7 +28,8 @@ import java.util.Locale;
 /**
  * Driver 1: left stick drive, right stick turn, right trigger intake in,
  * left trigger intake out, right bumper shooter on.
- * Driver 2: dpad left/right turret, B toggles turret hold position (test), X flower down,
+ * Driver 2: dpad up toggles hold, dpad left/right nudges hold aim when hold is on
+ * (manual left/right turret control when hold is off), X flower down,
  * Y flower up, A toggles the blocker up/down.
  * Tuning lives in the Dashboard config pages 00 through 06.
  */
@@ -41,8 +43,10 @@ public class NewRobotDrive extends OpMode {
     private FlowerMech flower;
     private Blocker blocker;
     private String missing = "";
-    private boolean turretHold;
-    private boolean lastB;
+    private boolean turretHold = true;
+    private boolean lastDpadUp;
+    private boolean lastDpadLeft;
+    private boolean lastDpadRight;
 
     @Override
     public void init() {
@@ -105,9 +109,17 @@ public class NewRobotDrive extends OpMode {
         shooter.setEnabled(gamepad1.right_bumper);
         shooter.update();
 
-        if (gamepad2.b && !lastB) turretHold = !turretHold;
-        lastB = gamepad2.b;
-        turret.update(gamepad2.dpad_left, gamepad2.dpad_right, turretHold);
+        if (gamepad2.dpad_up && !lastDpadUp) turretHold = !turretHold;
+        if (turretHold) {
+            if (gamepad2.dpad_left && !lastDpadLeft) turret.nudgeHoldOffsetDeg(-TurretConfig.HOLD_OFFSET_STEP_DEG);
+            if (gamepad2.dpad_right && !lastDpadRight) turret.nudgeHoldOffsetDeg(TurretConfig.HOLD_OFFSET_STEP_DEG);
+            turret.update(false, false, true);
+        } else {
+            turret.update(gamepad2.dpad_left, gamepad2.dpad_right, false);
+        }
+        lastDpadUp = gamepad2.dpad_up;
+        lastDpadLeft = gamepad2.dpad_left;
+        lastDpadRight = gamepad2.dpad_right;
         flower.update(gamepad2.x, gamepad2.y);
         blocker.update(gamepad2.a);
     }
@@ -120,10 +132,11 @@ public class NewRobotDrive extends OpMode {
         telemetry.addData("Turret power L/R (dpad)",
                 String.format(Locale.US, "%+.2f / %+.2f", turret.getLeftPower(), turret.getRightPower()));
         showPosition();
-        telemetry.addData("Turret hold (B)", !turretHold ? "OFF"
-                : turret.canHoldPosition() ? (turret.isHolding() ? "HOLDING" : "manual - re-aims on release")
+        telemetry.addData("Turret hold (dpad up)", !turretHold ? "OFF (manual L/R)"
+                : turret.canHoldPosition() ? (turret.isHolding() ? "HOLDING" : "ACTIVE")
                 : "NEEDS pinpoint + turret encoder");
-        telemetry.addData("Turret angle deg (+ = right) / encoder ticks", String.format(Locale.US, "%+.1f / %+.0f",
+        telemetry.addData("Turret hold trim (dpad L/R)", String.format(Locale.US, "%+.2f deg", turret.getHoldOffsetDeg()));
+        telemetry.addData("Turret angle deg (+ = right) / encoder ticks", String.format(Locale.US, "%+.1f / %+d",
                 turret.getTurretAngleDeg(), turret.getEncoderTicks()));
         telemetry.addData("Hold error deg / robot spin deg/s", String.format(Locale.US, "%+.1f / %+.1f",
                 turret.getHoldErrorDeg(), turret.getRobotSpinDegPerSec()));

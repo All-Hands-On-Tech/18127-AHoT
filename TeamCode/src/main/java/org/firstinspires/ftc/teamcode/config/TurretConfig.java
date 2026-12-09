@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.config;
 import com.acmerobotics.dashboard.config.Config;
 
 /**
- * Turret manual control (driver 2 dpad left/right) and hold position (driver 2 B). Changes apply live.
+ * Turret manual control (driver 2 dpad left/right when hold is off) and hold position. Changes apply live.
  * Turret angle: positive = the direction dpad RIGHT turns it, 0 = where the turret was at init.
  */
 @Config("04 Turret")
@@ -22,7 +22,7 @@ public final class TurretConfig {
     public static double ENCODER_TICKS_PER_REV = 8192;
 
     /** Encoder revolutions per one turret revolution (gear ratio from turret to encoder). */
-    public static double ENCODER_REVS_PER_TURRET_REV = 1.0;
+    public static double ENCODER_REVS_PER_TURRET_REV = 5.2;
 
     /**
      * MUST match the servos: hold dpad RIGHT and the turret angle in telemetry must go UP.
@@ -31,26 +31,29 @@ public final class TurretConfig {
     public static boolean ENCODER_REVERSED = false;
 
     /** Proportional gain: servo power per radian of error (1 rad is about 57 degrees). */
-    public static double HOLD_KP = 3.0;
+    public static double HOLD_KP = 1.2;
 
     /**
      * Feedforward: servo power per radian/second the robot spins. This is what keeps up with a spinning robot.
      * Spin the robot at a steady rate: too low and the turret lags behind, too high and it gets ahead.
      */
-    public static double HOLD_KFF = 0.3;
+    public static double HOLD_KFF = 0.15;
 
-    /** Smallest power that makes the servos actually move; used whenever hold wants any movement. */
-    public static double HOLD_MIN_POWER = 0.08;
+    /** Smallest hold power. Keep low to reduce jumps and stalling. */
+    public static double HOLD_MIN_POWER = 0.03;
 
     /** Largest power hold may use. */
-    public static double HOLD_MAX_POWER = 1.0;
+    public static double HOLD_MAX_POWER = 0.45;
 
     /** Hold stops correcting inside this error, in degrees. */
-    public static double HOLD_DEADBAND_DEG = 1.0;
+    public static double HOLD_DEADBAND_DEG = 1.5;
 
     /** Smoothing for the robot spin speed, 0 to 1. Lower is smoother but slower to react. */
     public static double HEADING_RATE_FILTER = 0.3;
 
-    /** Hold will not drive the turret past this angle either side of where it started, in degrees. */
-    public static double LIMIT_DEG = 180.0;
+    /** Maximum hold power change per second. Provides smooth acceleration and reversal. */
+    public static double HOLD_SLEW_PER_SEC = 1.25;
+
+    /** Driver 2 dpad left/right hold trim step, in degrees per press. */
+    public static double HOLD_OFFSET_STEP_DEG = 0.6;
 }

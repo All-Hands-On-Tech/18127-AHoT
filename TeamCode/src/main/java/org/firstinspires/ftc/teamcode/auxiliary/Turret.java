@@ -22,9 +22,14 @@ public class Turret {
     private boolean holdReferenceActive;
     private double holdReferenceAngleDeg;
     private double holdReferenceHeadingDeg;
+    private double holdOffsetDeg;
     private double holdErrorDeg;
     private double robotSpinDegPerSec;
+    private double holdPower;
+    private double lastHoldPowerTimeSec;
     private double lastHeadingDeg;
+    private double lastRawHeadingDeg;
+    private double continuousHeadingDeg;
     private long lastHeadingTimeNanos;
 
     public Turret(RobotHardware hardware) {
@@ -33,8 +38,12 @@ public class Turret {
         encoder = hardware.turretEncoder;
         pinpoint = hardware.pinpoint;
         encoderStartTicks = encoder != null ? encoder.getCurrentPosition() : 0;
-        lastHeadingDeg = currentHeadingDeg();
+        double initialHeading = currentHeadingRawDeg();
+        lastRawHeadingDeg = initialHeading;
+        continuousHeadingDeg = initialHeading;
+        lastHeadingDeg = continuousHeadingDeg;
         lastHeadingTimeNanos = System.nanoTime();
+        lastHoldPowerTimeSec = System.nanoTime() / 1.0e9;
     }
 
     public void update(boolean dpadLeft, boolean dpadRight) {
@@ -49,6 +58,7 @@ public class Turret {
             if (dpadRight && !dpadLeft) power = TurretConfig.POWER;
             holdReferenceActive = false;
             holdErrorDeg = 0.0;
+            holdPower = power;
             setPower(power);
             return;
         }
@@ -57,30 +67,29 @@ public class Turret {
             holdReferenceActive = false;
             holdErrorDeg = 0.0;
             robotSpinDegPerSec = 0.0;
+            holdPower = 0.0;
             setPower(0.0);
             return;
         }
 
         updateRobotSpin();
+        double currentHeading = continuousHeadingDeg;
         if (!holdReferenceActive) {
             holdReferenceAngleDeg = getTurretAngleDeg();
-            holdReferenceHeadingDeg = currentHeadingDeg();
+            holdReferenceHeadingDeg = currentHeading;
             holdReferenceActive = true;
         }
 
-        double headingDelta = normalizeAngleDeg(currentHeadingDeg() - holdReferenceHeadingDeg);
-        double desiredAngleDeg = holdReferenceAngleDeg - headingDelta;
+        double headingDelta = currentHeading - holdReferenceHeadingDeg;
+        double desiredAngleDeg = holdReferenceAngleDeg + holdOffsetDeg + headingDelta;
         double turretAngleDeg = getTurretAngleDeg();
-        holdErrorDeg = normalizeAngleDeg(desiredAngleDeg - turretAngleDeg);
+        holdErrorDeg = desiredAngleDeg - turretAngleDeg;
 
         double power = 0.0;
         if (Math.abs(holdErrorDeg) > TurretConfig.HOLD_DEADBAND_DEG) {
             double errorRad = Math.toRadians(holdErrorDeg);
             double spinRadPerSec = Math.toRadians(robotSpinDegPerSec);
-            power = TurretConfig.HOLD_KP * errorRad - TurretConfig.HOLD_KFF * spinRadPerSec;
-
-            if (turretAngleDeg > TurretConfig.LIMIT_DEG && power > 0.0) power = 0.0;
-            if (turretAngleDeg < -TurretConfig.LIMIT_DEG && power < 0.0) power = 0.0;
+            power = TurretConfig.HOLD_KP * errorRad + TurretConfig.HOLD_KFF * spinRadPerSec;
 
             double magnitude = Math.abs(power);
             if (magnitude > TurretConfig.HOLD_MAX_POWER) magnitude = TurretConfig.HOLD_MAX_POWER;
@@ -88,7 +97,21 @@ public class Turret {
                 magnitude = TurretConfig.HOLD_MIN_POWER;
             power = Math.copySign(magnitude, power);
         }
+        power = smoothHoldPower(power);
         setPower(power);
+    }
+
+    private double smoothHoldPower(double target) {
+        double now = System.nanoTime() / 1.0e9;
+        double elapsed = now - lastHoldPowerTimeSec;
+        lastHoldPowerTimeSec = now;
+        if (elapsed < 0.0) elapsed = 0.0;
+        double maxChange = Math.max(0.0, TurretConfig.HOLD_SLEW_PER_SEC) * elapsed;
+        double delta = target - holdPower;
+        if (delta > maxChange) delta = maxChange;
+        if (delta < -maxChange) delta = -maxChange;
+        holdPower += delta;
+        return holdPower;
     }
 
     private void setPower(double power) {
@@ -100,8 +123,8 @@ public class Turret {
 
     private void updateRobotSpin() {
         long now = System.nanoTime();
-        double heading = currentHeadingDeg();
-        double headingDelta = normalizeAngleDeg(heading - lastHeadingDeg);
+        double heading = updateContinuousHeadingDeg();
+        double headingDelta = heading - lastHeadingDeg;
         double elapsedSeconds = (now - lastHeadingTimeNanos) / 1.0e9;
         double measuredSpin = elapsedSeconds > 0.0 ? headingDelta / elapsedSeconds : 0.0;
         double filter = Range.clip(TurretConfig.HEADING_RATE_FILTER, 0.0, 1.0);
@@ -110,7 +133,15 @@ public class Turret {
         lastHeadingTimeNanos = now;
     }
 
-    private double currentHeadingDeg() {
+    private double updateContinuousHeadingDeg() {
+        double rawHeading = currentHeadingRawDeg();
+        double step = normalizeAngleDeg(rawHeading - lastRawHeadingDeg);
+        continuousHeadingDeg += step;
+        lastRawHeadingDeg = rawHeading;
+        return continuousHeadingDeg;
+    }
+
+    private double currentHeadingRawDeg() {
         if (pinpoint == null) return 0.0;
         Pose2D pose = pinpoint.getPosition();
         return pose.getHeading(AngleUnit.DEGREES);
@@ -130,12 +161,20 @@ public class Turret {
         return holdReferenceActive && Math.abs(holdErrorDeg) <= TurretConfig.HOLD_DEADBAND_DEG;
     }
 
+    public void nudgeHoldOffsetDeg(double deltaDeg) {
+        holdOffsetDeg += deltaDeg;
+    }
+
+    public double getHoldOffsetDeg() { return holdOffsetDeg; }
+
+
     public double getTurretAngleDeg() {
-        if (encoder == null || TurretConfig.ENCODER_TICKS_PER_REV == 0.0) return 0.0;
+        if (encoder == null || TurretConfig.ENCODER_TICKS_PER_REV == 0.0
+                || TurretConfig.ENCODER_REVS_PER_TURRET_REV == 0.0) return 0.0;
         int ticks = encoder.getCurrentPosition() - encoderStartTicks;
         if (TurretConfig.ENCODER_REVERSED) ticks = -ticks;
-        return ticks * 360.0 * TurretConfig.ENCODER_REVS_PER_TURRET_REV
-                / TurretConfig.ENCODER_TICKS_PER_REV;
+        return ticks * 360.0
+                / (TurretConfig.ENCODER_TICKS_PER_REV * TurretConfig.ENCODER_REVS_PER_TURRET_REV);
     }
 
     public int getEncoderTicks() {
@@ -149,6 +188,7 @@ public class Turret {
 
     public void stop() {
         holdReferenceActive = false;
+        holdPower = 0.0;
         setPower(0.0);
     }
 }
