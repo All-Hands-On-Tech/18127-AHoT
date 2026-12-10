@@ -12,5 +12,5 @@ public final class ShooterConfig {
 
     /** Set true if a motor runs the wrong way. */
     public static boolean REVERSE_LEFT = false;
-    public static boolean REVERSE_RIGHT = true;
+    public static boolean REVERSE_RIGHT = false;
 }

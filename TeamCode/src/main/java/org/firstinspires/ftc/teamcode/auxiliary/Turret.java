@@ -3,9 +3,9 @@ package org.firstinspires.ftc.teamcode.auxiliary;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
@@ -19,18 +19,16 @@ public class Turret {
     private final int encoderStartTicks;
     private double leftPower;
     private double rightPower;
-    private boolean holdReferenceActive;
-    private double holdReferenceAngleDeg;
-    private double holdReferenceHeadingDeg;
-    private double holdOffsetDeg;
-    private double holdErrorDeg;
-    private double robotSpinDegPerSec;
-    private double holdPower;
-    private double lastHoldPowerTimeSec;
-    private double lastHeadingDeg;
-    private double lastRawHeadingDeg;
-    private double continuousHeadingDeg;
-    private long lastHeadingTimeNanos;
+    private boolean trackingReferenceActive;
+    private double trackingReferenceTurretDeg;
+    private double trackingReferenceTargetDeg;
+    private double trackingTrimDeg;
+    private double aimErrorDeg;
+    private double aimPower;
+    private double lastAimPowerTimeSec;
+    private int trackedTargetIndex = -1;
+    private double trackedTargetX;
+    private double trackedTargetY;
 
     public Turret(RobotHardware hardware) {
         left = hardware.turretServoLeft;
@@ -38,80 +36,113 @@ public class Turret {
         encoder = hardware.turretEncoder;
         pinpoint = hardware.pinpoint;
         encoderStartTicks = encoder != null ? encoder.getCurrentPosition() : 0;
-        double initialHeading = currentHeadingRawDeg();
-        lastRawHeadingDeg = initialHeading;
-        continuousHeadingDeg = initialHeading;
-        lastHeadingDeg = continuousHeadingDeg;
-        lastHeadingTimeNanos = System.nanoTime();
-        lastHoldPowerTimeSec = System.nanoTime() / 1.0e9;
+        lastAimPowerTimeSec = System.nanoTime() / 1.0e9;
     }
 
     public void update(boolean dpadLeft, boolean dpadRight) {
         update(dpadLeft, dpadRight, false);
     }
 
-    public void update(boolean dpadLeft, boolean dpadRight, boolean hold) {
-        boolean manual = dpadLeft || dpadRight;
-        if (manual) {
+    public void update(boolean dpadLeft, boolean dpadRight, boolean trackTarget) {
+        if (dpadLeft || dpadRight) {
             double power = 0.0;
-            if (dpadLeft && !dpadRight) power = -TurretConfig.POWER;
-            if (dpadRight && !dpadLeft) power = TurretConfig.POWER;
-            holdReferenceActive = false;
-            holdErrorDeg = 0.0;
-            holdPower = power;
+            if (dpadLeft && !dpadRight) power = -TurretConfig.MANUAL_POWER;
+            if (dpadRight && !dpadLeft) power = TurretConfig.MANUAL_POWER;
+            trackingReferenceActive = false;
+            aimErrorDeg = 0.0;
+            aimPower = power;
             setPower(power);
             return;
         }
 
-        if (!hold || !canHoldPosition()) {
-            holdReferenceActive = false;
-            holdErrorDeg = 0.0;
-            robotSpinDegPerSec = 0.0;
-            holdPower = 0.0;
+        if (!trackTarget) {
+            trackingReferenceActive = false;
+            aimErrorDeg = 0.0;
+            aimPower = 0.0;
             setPower(0.0);
             return;
         }
 
-        updateRobotSpin();
-        double currentHeading = continuousHeadingDeg;
-        if (!holdReferenceActive) {
-            holdReferenceAngleDeg = getTurretAngleDeg();
-            holdReferenceHeadingDeg = currentHeading;
-            holdReferenceActive = true;
+        updateTracking();
+    }
+
+    public void updateTracking() {
+        if (!canHoldPosition()) {
+            aimErrorDeg = 0.0;
+            aimPower = 0.0;
+            setPower(0.0);
+            return;
         }
 
-        double headingDelta = currentHeading - holdReferenceHeadingDeg;
-        double desiredAngleDeg = holdReferenceAngleDeg + holdOffsetDeg + headingDelta;
-        double turretAngleDeg = getTurretAngleDeg();
-        holdErrorDeg = desiredAngleDeg - turretAngleDeg;
+        Pose2D pose = pinpoint.getPosition();
+        double robotX = pose.getX(DistanceUnit.INCH);
+        double robotY = pose.getY(DistanceUnit.INCH);
+        selectClosestTarget(robotX, robotY);
+
+        double headingDeg = pose.getHeading(AngleUnit.DEGREES);
+        double bearingDeg = Math.toDegrees(Math.atan2(trackedTargetY - robotY,
+                trackedTargetX - robotX));
+        double targetRelativeDeg = normalizeAngleDeg(bearingDeg - headingDeg);
+
+        if (!trackingReferenceActive) {
+            trackingReferenceActive = true;
+            trackingReferenceTurretDeg = getTurretAngleDeg();
+            trackingReferenceTargetDeg = targetRelativeDeg;
+        }
+
+        double desiredTurretDeg = trackingReferenceTurretDeg
+                + (targetRelativeDeg - trackingReferenceTargetDeg)
+                + trackingTrimDeg;
+        aimErrorDeg = desiredTurretDeg - getTurretAngleDeg();
 
         double power = 0.0;
-        if (Math.abs(holdErrorDeg) > TurretConfig.HOLD_DEADBAND_DEG) {
-            double errorRad = Math.toRadians(holdErrorDeg);
-            double spinRadPerSec = Math.toRadians(robotSpinDegPerSec);
-            power = TurretConfig.HOLD_KP * errorRad + TurretConfig.HOLD_KFF * spinRadPerSec;
-
-            double magnitude = Math.abs(power);
-            if (magnitude > TurretConfig.HOLD_MAX_POWER) magnitude = TurretConfig.HOLD_MAX_POWER;
-            if (magnitude > 0.0 && magnitude < TurretConfig.HOLD_MIN_POWER)
-                magnitude = TurretConfig.HOLD_MIN_POWER;
-            power = Math.copySign(magnitude, power);
+        if (Math.abs(aimErrorDeg) > TurretConfig.AIM_DEADBAND_DEG) {
+            power = aimErrorDeg * TurretConfig.AIM_STRENGTH;
         }
-        power = smoothHoldPower(power);
+
+        double maxPower = Math.max(0.0, TurretConfig.AIM_MAX_POWER);
+        power = Math.copySign(Math.min(Math.abs(power), maxPower), power);
+        power = smoothAimPower(power);
         setPower(power);
     }
 
-    private double smoothHoldPower(double target) {
+    private void selectClosestTarget(double robotX, double robotY) {
+        double target1X = 84.75;
+        double target1Y = 55.75;
+        double target2X = 83.75;
+        double target2Y = 82.75;
+
+        double distance1 = (robotX - target1X) * (robotX - target1X)
+                + (robotY - target1Y) * (robotY - target1Y);
+        double distance2 = (robotX - target2X) * (robotX - target2X)
+                + (robotY - target2Y) * (robotY - target2Y);
+
+        int nextIndex = distance1 <= distance2 ? 1 : 2;
+        if (trackedTargetIndex != nextIndex) {
+            trackingReferenceActive = false;
+            trackedTargetIndex = nextIndex;
+        }
+        if (nextIndex == 1) {
+            trackedTargetX = target1X;
+            trackedTargetY = target1Y;
+        } else {
+            trackedTargetX = target2X;
+            trackedTargetY = target2Y;
+        }
+    }
+
+    private double smoothAimPower(double target) {
         double now = System.nanoTime() / 1.0e9;
-        double elapsed = now - lastHoldPowerTimeSec;
-        lastHoldPowerTimeSec = now;
+        double elapsed = now - lastAimPowerTimeSec;
+        lastAimPowerTimeSec = now;
         if (elapsed < 0.0) elapsed = 0.0;
-        double maxChange = Math.max(0.0, TurretConfig.HOLD_SLEW_PER_SEC) * elapsed;
-        double delta = target - holdPower;
+
+        double maxChange = Math.max(0.0, TurretConfig.AIM_SMOOTHNESS) * elapsed;
+        double delta = target - aimPower;
         if (delta > maxChange) delta = maxChange;
         if (delta < -maxChange) delta = -maxChange;
-        holdPower += delta;
-        return holdPower;
+        aimPower += delta;
+        return aimPower;
     }
 
     private void setPower(double power) {
@@ -119,32 +150,6 @@ public class Turret {
         rightPower = TurretConfig.RIGHT_REVERSED ? -power : power;
         if (left != null) left.setPower(leftPower);
         if (right != null) right.setPower(rightPower);
-    }
-
-    private void updateRobotSpin() {
-        long now = System.nanoTime();
-        double heading = updateContinuousHeadingDeg();
-        double headingDelta = heading - lastHeadingDeg;
-        double elapsedSeconds = (now - lastHeadingTimeNanos) / 1.0e9;
-        double measuredSpin = elapsedSeconds > 0.0 ? headingDelta / elapsedSeconds : 0.0;
-        double filter = Range.clip(TurretConfig.HEADING_RATE_FILTER, 0.0, 1.0);
-        robotSpinDegPerSec = filter * measuredSpin + (1.0 - filter) * robotSpinDegPerSec;
-        lastHeadingDeg = heading;
-        lastHeadingTimeNanos = now;
-    }
-
-    private double updateContinuousHeadingDeg() {
-        double rawHeading = currentHeadingRawDeg();
-        double step = normalizeAngleDeg(rawHeading - lastRawHeadingDeg);
-        continuousHeadingDeg += step;
-        lastRawHeadingDeg = rawHeading;
-        return continuousHeadingDeg;
-    }
-
-    private double currentHeadingRawDeg() {
-        if (pinpoint == null) return 0.0;
-        Pose2D pose = pinpoint.getPosition();
-        return pose.getHeading(AngleUnit.DEGREES);
     }
 
     private static double normalizeAngleDeg(double angle) {
@@ -158,14 +163,19 @@ public class Turret {
     }
 
     public boolean isHolding() {
-        return holdReferenceActive && Math.abs(holdErrorDeg) <= TurretConfig.HOLD_DEADBAND_DEG;
+        return trackingReferenceActive && Math.abs(aimErrorDeg) <= TurretConfig.AIM_DEADBAND_DEG;
+    }
+
+    public void nudgeAimTrimDeg(double deltaDeg) {
+        trackingTrimDeg += deltaDeg;
     }
 
     public void nudgeHoldOffsetDeg(double deltaDeg) {
-        holdOffsetDeg += deltaDeg;
+        nudgeAimTrimDeg(deltaDeg);
     }
 
-    public double getHoldOffsetDeg() { return holdOffsetDeg; }
+    public double getAimTrimDeg() { return trackingTrimDeg; }
+    public double getHoldOffsetDeg() { return trackingTrimDeg; }
 
 
     public double getTurretAngleDeg() {
@@ -181,14 +191,15 @@ public class Turret {
         return encoder != null ? encoder.getCurrentPosition() : 0;
     }
 
-    public double getHoldErrorDeg() { return holdErrorDeg; }
-    public double getRobotSpinDegPerSec() { return robotSpinDegPerSec; }
+    public double getHoldErrorDeg() { return aimErrorDeg; }
+    public double getAimErrorDeg() { return aimErrorDeg; }
+    public double getRobotSpinDegPerSec() { return 0.0; }
     public double getLeftPower() { return leftPower; }
     public double getRightPower() { return rightPower; }
 
     public void stop() {
-        holdReferenceActive = false;
-        holdPower = 0.0;
+        trackingReferenceActive = false;
+        aimPower = 0.0;
         setPower(0.0);
     }
 }

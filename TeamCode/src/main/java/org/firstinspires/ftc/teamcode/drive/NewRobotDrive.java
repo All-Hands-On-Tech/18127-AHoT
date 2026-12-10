@@ -28,8 +28,9 @@ import java.util.Locale;
 /**
  * Driver 1: left stick drive, right stick turn, right trigger intake in,
  * left trigger intake out, right bumper shooter on.
- * Driver 2: dpad up toggles hold, dpad left/right nudges hold aim when hold is on
- * (manual left/right turret control when hold is off), X flower down,
+ * Driver 1: dpad down relocalizes to (133.75, 5.75).
+ * Driver 2: dpad up toggles closest-point tracking, dpad left/right trims the tracked aim
+ * (manual left/right turret control when tracking is off), X flower down,
  * Y flower up, A toggles the blocker up/down.
  * Tuning lives in the Dashboard config pages 00 through 06.
  */
@@ -43,10 +44,11 @@ public class NewRobotDrive extends OpMode {
     private FlowerMech flower;
     private Blocker blocker;
     private String missing = "";
-    private boolean turretHold = true;
+    private boolean turretTracking = true;
     private boolean lastDpadUp;
     private boolean lastDpadLeft;
     private boolean lastDpadRight;
+    private boolean lastDpadDown;
 
     @Override
     public void init() {
@@ -100,6 +102,13 @@ public class NewRobotDrive extends OpMode {
     }
 
     private void updateMechanisms() {
+        if (gamepad1.dpad_down && !lastDpadDown && hardware.pinpoint != null) {
+            Pose2D currentPose = hardware.pinpoint.getPosition();
+            hardware.pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 133.75, 5.75,
+                    AngleUnit.DEGREES, currentPose.getHeading(AngleUnit.DEGREES)));
+        }
+        lastDpadDown = gamepad1.dpad_down;
+
         double trigger = gamepad1.right_trigger - gamepad1.left_trigger;
         double intakeCommand = 0.0;
         if (trigger > IntakeConfig.TRIGGER_DEADBAND) intakeCommand = 1.0;
@@ -109,10 +118,10 @@ public class NewRobotDrive extends OpMode {
         shooter.setEnabled(gamepad1.right_bumper);
         shooter.update();
 
-        if (gamepad2.dpad_up && !lastDpadUp) turretHold = !turretHold;
-        if (turretHold) {
-            if (gamepad2.dpad_left && !lastDpadLeft) turret.nudgeHoldOffsetDeg(-TurretConfig.HOLD_OFFSET_STEP_DEG);
-            if (gamepad2.dpad_right && !lastDpadRight) turret.nudgeHoldOffsetDeg(TurretConfig.HOLD_OFFSET_STEP_DEG);
+        if (gamepad2.dpad_up && !lastDpadUp) turretTracking = !turretTracking;
+        if (turretTracking) {
+            if (gamepad2.dpad_left && !lastDpadLeft) turret.nudgeAimTrimDeg(-TurretConfig.AIM_TRIM_STEP_DEG);
+            if (gamepad2.dpad_right && !lastDpadRight) turret.nudgeAimTrimDeg(TurretConfig.AIM_TRIM_STEP_DEG);
             turret.update(false, false, true);
         } else {
             turret.update(gamepad2.dpad_left, gamepad2.dpad_right, false);
@@ -132,14 +141,13 @@ public class NewRobotDrive extends OpMode {
         telemetry.addData("Turret power L/R (dpad)",
                 String.format(Locale.US, "%+.2f / %+.2f", turret.getLeftPower(), turret.getRightPower()));
         showPosition();
-        telemetry.addData("Turret hold (dpad up)", !turretHold ? "OFF (manual L/R)"
-                : turret.canHoldPosition() ? (turret.isHolding() ? "HOLDING" : "ACTIVE")
+        telemetry.addData("Turret tracking (dpad up)", !turretTracking ? "OFF (manual L/R)"
+                : turret.canHoldPosition() ? (turret.isHolding() ? "TRACKING" : "AIMING")
                 : "NEEDS pinpoint + turret encoder");
-        telemetry.addData("Turret hold trim (dpad L/R)", String.format(Locale.US, "%+.2f deg", turret.getHoldOffsetDeg()));
+        telemetry.addData("Turret aim trim (dpad L/R)", String.format(Locale.US, "%+.2f deg", turret.getAimTrimDeg()));
         telemetry.addData("Turret angle deg (+ = right) / encoder ticks", String.format(Locale.US, "%+.1f / %+d",
                 turret.getTurretAngleDeg(), turret.getEncoderTicks()));
-        telemetry.addData("Hold error deg / robot spin deg/s", String.format(Locale.US, "%+.1f / %+.1f",
-                turret.getHoldErrorDeg(), turret.getRobotSpinDegPerSec()));
+        telemetry.addData("Turret aim error deg", String.format(Locale.US, "%+.1f", turret.getAimErrorDeg()));
         telemetry.addData("Intake stage 1", stageStatus(hardware.intakeStage1, intake.getStage1Power()));
         telemetry.addData("Intake stage 2", stageStatus(hardware.intakeStage2, intake.getStage2Power()));
         telemetry.addData("Shooter (hold RB)", shooter.isEnabled() ? "ON" : "OFF");
