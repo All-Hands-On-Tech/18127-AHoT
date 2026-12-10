@@ -31,7 +31,7 @@ public class RedUpAuto implements AutoRoutine {
     @Override
     public void init(RobotHardware hardware, Follower follower) {
         this.follower = follower;
-        this.aux = new AutoActions(hardware);
+        this.aux = new AutoActions(hardware, follower);
         state = State.PATH_1;
         follower.setPose(getStartPose());
     }

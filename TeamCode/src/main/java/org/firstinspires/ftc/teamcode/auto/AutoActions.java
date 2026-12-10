@@ -1,10 +1,14 @@
 package org.firstinspires.ftc.teamcode.auto;
 
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+
 import org.firstinspires.ftc.teamcode.auxiliary.Blocker;
 import org.firstinspires.ftc.teamcode.auxiliary.FlowerMech;
 import org.firstinspires.ftc.teamcode.auxiliary.Intake;
 import org.firstinspires.ftc.teamcode.auxiliary.Shooter;
 import org.firstinspires.ftc.teamcode.auxiliary.Turret;
+import org.firstinspires.ftc.teamcode.config.Alliance;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
 /** Shared mechanism commands used by every auto state machine. */
@@ -12,10 +16,12 @@ public class AutoActions {
     private final Intake intake;
     private final Shooter shooter;
     private final Turret turret;
+    private final Follower follower;
     private final FlowerMech flower;
     private final Blocker blocker;
 
-    public AutoActions(RobotHardware hardware) {
+    public AutoActions(RobotHardware hardware, Follower follower) {
+        this.follower = follower;
         intake = new Intake(hardware);
         shooter = new Shooter(hardware);
         turret = new Turret(hardware);
@@ -37,19 +43,20 @@ public class AutoActions {
         shooter.update();
     }
 
-    public void turretHold() { turret.update(false, false, true); }
-    public void turretOff() { turret.update(false, false, false); }
-
-    public void flowerDown() { flower.update(true, false); }
-    public void flowerUp() { flower.update(false, true); }
-
-    public void blockerUp() {
-        if (!blocker.isUp()) blocker.update(true);
+    /** Aims at the closer red hive using Pedro's pose. All the Autos are red. */
+    public void turretHold() {
+        Pose pose = follower.pose();
+        turret.track(pose.x(), pose.y(), pose.heading(), Alliance.RED);
     }
 
-    public void blockerDown() {
-        if (blocker.isUp()) blocker.update(true);
-    }
+    public void turretOff() { turret.manual(false, false); }
+
+    public void flowerDown() { flower.setDown(true); }
+    public void flowerUp() { flower.setDown(false); }
+
+    /** Open the blocker and keep it open until blockerDown(). */
+    public void blockerUp() { blocker.setOpen(true); }
+    public void blockerDown() { blocker.setOpen(false); }
 
     public void update() {
         turretHold();

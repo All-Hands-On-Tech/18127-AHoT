@@ -27,7 +27,7 @@ public class RedSideAuto implements AutoRoutine {
     @Override
     public void init(RobotHardware hardware, Follower follower) {
         this.follower = follower;
-        this.aux = new AutoActions(hardware);
+        this.aux = new AutoActions(hardware, follower);
         state = State.READY;
         follower.setPose(getStartPose());
     }

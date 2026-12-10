@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.auxiliary;
 
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Two shooter motors: full power while enabled, off otherwise. */
+/** Two flywheel motors with live-tunable closed-loop velocity control. */
 public class Shooter {
     private final DcMotorEx left;
     private final DcMotorEx right;
@@ -21,11 +23,33 @@ public class Shooter {
     }
 
     public void update() {
-        double power = enabled ? ShooterConfig.POWER : 0.0;
         RobotHardware.setReversed(left, ShooterConfig.REVERSE_LEFT);
         RobotHardware.setReversed(right, ShooterConfig.REVERSE_RIGHT);
-        if (left != null) left.setPower(power);
-        if (right != null) right.setPower(power);
+
+        double ticksPerSec = ShooterConfig.TARGET_RPM * ShooterConfig.ENCODER_TICKS_PER_REV / 60.0;
+        PIDFCoefficients pidf = new PIDFCoefficients(
+                ShooterConfig.VELOCITY_P,
+                ShooterConfig.VELOCITY_I,
+                ShooterConfig.VELOCITY_D,
+                ShooterConfig.VELOCITY_F);
+        if (left != null) {
+            left.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
+            left.setVelocity(enabled ? ticksPerSec : 0.0);
+        }
+        if (right != null) {
+            right.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
+            right.setVelocity(enabled ? ticksPerSec : 0.0);
+        }
+    }
+
+    public double getTargetRpm() { return enabled ? ShooterConfig.TARGET_RPM : 0.0; }
+
+    public double getLeftRpm() {
+        return left == null ? 0.0 : left.getVelocity() * 60.0 / ShooterConfig.ENCODER_TICKS_PER_REV;
+    }
+
+    public double getRightRpm() {
+        return right == null ? 0.0 : right.getVelocity() * 60.0 / ShooterConfig.ENCODER_TICKS_PER_REV;
     }
 
     public boolean isEnabled() {

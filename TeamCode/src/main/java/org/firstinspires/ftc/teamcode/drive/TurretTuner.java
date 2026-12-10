@@ -3,13 +3,14 @@ package org.firstinspires.ftc.teamcode.drive;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.pedropathing.follower.Follower;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.auxiliary.Turret;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.Locale;
 
@@ -26,6 +27,7 @@ public class TurretTuner extends OpMode {
     public static boolean USE_PINPOINT_ROTATION = false;
 
     private RobotHardware hardware;
+    private Follower follower;
     private Turret turret;
     private boolean captured;
     private boolean lastA;
@@ -43,15 +45,16 @@ public class TurretTuner extends OpMode {
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         hardware = new RobotHardware(hardwareMap);
+        follower = Constants.create(hardwareMap);
         turret = new Turret(hardware);
     }
 
     @Override
     public void loop() {
-        if (hardware.pinpoint != null) hardware.pinpoint.update();
+        follower.update();
 
         // The tuner never enables hold: the operator must align the turret visually.
-        turret.update(gamepad1.dpad_left, gamepad1.dpad_right, false);
+        turret.manual(gamepad1.dpad_left, gamepad1.dpad_right);
 
         boolean aPressed = gamepad1.a && !lastA;
         boolean xPressed = gamepad1.x && !lastX;
@@ -92,8 +95,9 @@ public class TurretTuner extends OpMode {
         double ratio = Math.abs(latestTicks) * 360.0
                 / (TurretConfig.ENCODER_TICKS_PER_REV * Math.abs(latestRotation));
         ratioSum += ratio;
-        // A positive corrected encoder angle must have the sign of -robot rotation.
-        signedEvidence += Math.signum(latestTicks * -latestRotation);
+        // Robot turns left (+), the turret turns right to hold the mark, and right is the positive turret direction.
+        // So with ENCODER_REVERSED false, ticks and robot rotation must have the SAME sign.
+        signedEvidence += Math.signum(latestTicks * latestRotation);
         samples++;
         warning = "Saved sample " + samples + ". Repeat in both directions for best accuracy.";
     }
@@ -140,14 +144,11 @@ public class TurretTuner extends OpMode {
             telemetry.addLine("Then test hold slowly; if it runs away, stop and recheck direction.");
         }
         if (hardware.turretEncoder == null) telemetry.addLine("ERROR: no turret encoder configured.");
-        if (USE_PINPOINT_ROTATION && hardware.pinpoint == null)
-            telemetry.addLine("ERROR: Pinpoint rotation selected, but no Pinpoint is configured.");
         telemetry.update();
     }
 
     private double headingDeg() {
-        if (hardware.pinpoint == null) return 0.0;
-        return hardware.pinpoint.getPosition().getHeading(AngleUnit.DEGREES);
+        return Math.toDegrees(follower.pose().heading());
     }
 
     private static double normalizeDeg(double angle) {

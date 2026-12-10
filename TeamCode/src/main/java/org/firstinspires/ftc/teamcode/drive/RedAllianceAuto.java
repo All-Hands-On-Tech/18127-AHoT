@@ -6,10 +6,12 @@ import com.pedropathing.follower.Follower;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.auto.AutoRoutine;
 import org.firstinspires.ftc.teamcode.auto.autos.RedDownAuto;
 import org.firstinspires.ftc.teamcode.auto.autos.RedSideAuto;
 import org.firstinspires.ftc.teamcode.auto.autos.RedUpAuto;
+import org.firstinspires.ftc.teamcode.config.Alliance;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
@@ -79,6 +81,9 @@ public class RedAllianceAuto extends OpMode {
     @Override
     public void stop() {
         if (routine != null) routine.stop();
+        // TeleOp starts from here, so the turret and hive tracking know where the robot is.
+        if (started && follower != null) OpModeStorage.saveEndPose(follower.pose());
+        OpModeStorage.alliance = Alliance.RED;
     }
 
     private void selectAuto(AutoChoice selected) {

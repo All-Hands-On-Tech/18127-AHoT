@@ -2,59 +2,72 @@ package org.firstinspires.ftc.teamcode.drive;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.acmerobotics.dashboard.canvas.Canvas;
+import com.pedropathing.drivetrain.DrivePowers;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.follower.ManualDrive;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
-import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-
+import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.auxiliary.Blocker;
 import org.firstinspires.ftc.teamcode.auxiliary.FlowerMech;
 import org.firstinspires.ftc.teamcode.auxiliary.Intake;
 import org.firstinspires.ftc.teamcode.auxiliary.Shooter;
 import org.firstinspires.ftc.teamcode.auxiliary.Turret;
+import org.firstinspires.ftc.teamcode.config.Alliance;
 import org.firstinspires.ftc.teamcode.config.DriveConfig;
 import org.firstinspires.ftc.teamcode.config.IntakeConfig;
+import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.Locale;
 
 /**
- * Driver 1: left stick drive, right stick turn, right trigger intake in,
- * left trigger intake out, right bumper shooter on.
- * Driver 1: dpad down relocalizes to (133.75, 5.75).
- * Driver 2: dpad up toggles closest-point tracking, dpad left/right trims the tracked aim
- * (manual left/right turret control when tracking is off), X flower down,
- * Y flower up, A toggles the blocker up/down.
+ * INIT: press B (red) or X (blue) on either gamepad to pick the alliance. It also mirrors the turret's hives.
+ * Driver 1: left stick drive (field centric, Pedro), right stick turn, hold left bumper intake stage 1,
+ * hold right bumper intake stage 2, hold right trigger shooter, hold left trigger to run both intake stages backwards.
+ * Driver 2: dpad up toggles hive tracking, dpad left/right trims the tracked aim
+ * (manual left/right turret control when tracking is off), hold X to lower the flower (it comes back up on release),
+ * hold A to keep the blocker open (it closes on release), right bumper squares the robot's heading
+ * to the nearest 90 degrees (push the robot flat against a wall first).
  * Tuning lives in the Dashboard config pages 00 through 06.
  */
 @TeleOp(name = "Drive: New Robot", group = "Main")
 @SuppressWarnings("unused")
 public class NewRobotDrive extends OpMode {
     private RobotHardware hardware;
+    private Follower follower;
     private Intake intake;
     private Shooter shooter;
     private Turret turret;
     private FlowerMech flower;
     private Blocker blocker;
     private String missing = "";
+
+    private Alliance alliance = Alliance.RED;
+    private boolean startFromAuto;
     private boolean turretTracking = true;
     private boolean lastDpadUp;
     private boolean lastDpadLeft;
     private boolean lastDpadRight;
-    private boolean lastDpadDown;
+    private boolean lastSquareHeading;
+    private boolean headingJustSquared;
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         hardware = new RobotHardware(hardwareMap);
+        // Created after RobotHardware so Pedro's motor setup is the one that sticks.
+        follower = Constants.create(hardwareMap);
         intake = new Intake(hardware);
         shooter = new Shooter(hardware);
         turret = new Turret(hardware);
@@ -62,108 +75,214 @@ public class NewRobotDrive extends OpMode {
         blocker = new Blocker(hardware);
 
         missing = hardware.missingDevices();
+        alliance = OpModeStorage.alliance;
+        applyStartPose();
     }
 
     @Override
     public void init_loop() {
+        Alliance picked = alliance;
+        if (gamepad1.b || gamepad2.b) picked = Alliance.RED;
+        if (gamepad1.x || gamepad2.x) picked = Alliance.BLUE;
+        if (picked != alliance) {
+            alliance = picked;
+            OpModeStorage.alliance = alliance;
+            applyStartPose();
+        }
+
+        follower.update();
         showMissing();
+        telemetry.addData("ALLIANCE (B = red, X = blue)", alliance);
+        telemetry.addData("Start pose from", startFromAuto
+                ? String.format(Locale.US, "Auto (stopped %.0f s ago)", OpModeStorage.endPoseAgeSeconds())
+                : "Dashboard default for " + alliance);
+        telemetry.addData("Turret zero", turret.zeroCameFromHandoff()
+                ? "kept from last run" : "set now - turret must be centered");
         telemetry.addData("Driver 2", driver2Connected()
                 ? "connected" : "NOT CONNECTED - press Start+B on the controller");
+        showPose(follower.pose());
         telemetry.update();
     }
 
     @Override
-    public void loop() {
-        if (hardware.pinpoint != null) hardware.pinpoint.update();
-        updateDrive();
-        updateMechanisms();
-        updateTelemetry();
+    public void start() {
+        applyStartPose(); // picks up any Dashboard changes made during init
     }
 
-    // Robot-centric drive
+    @Override
+    public void loop() {
+        updateDrive();
+        Pose pose = follower.pose();
+        pose = updateHeadingSquare(pose);
+        updateMechanisms(pose);
+        updateTelemetry(pose);
+    }
+
+    /** Where the robot starts: the Auto's end pose if one just ran, otherwise this alliance's default. */
+    private void applyStartPose() {
+        Pose fromAuto = OpModeStorage.freshEndPose(DriveConfig.AUTO_HANDOFF_MAX_AGE_S);
+        startFromAuto = fromAuto != null;
+        if (startFromAuto) {
+            follower.setPose(fromAuto);
+        } else if (alliance == Alliance.BLUE) {
+            follower.setPose(new Pose(DriveConfig.BLUE_START_X, DriveConfig.BLUE_START_Y,
+                    Math.toRadians(DriveConfig.BLUE_START_HEADING_DEG)));
+        } else {
+            follower.setPose(new Pose(DriveConfig.RED_START_X, DriveConfig.RED_START_Y,
+                    Math.toRadians(DriveConfig.RED_START_HEADING_DEG)));
+        }
+    }
+
+    // Pedro field-centric drive
     private void updateDrive() {
         double forward = -gamepad1.left_stick_y * DriveConfig.SPEED_FORWARD;
-        double strafe = -gamepad1.left_stick_x * DriveConfig.SPEED_STRAFE;
-        double turn = -gamepad1.right_stick_x * DriveConfig.SPEED_TURN;
+        double lateral = gamepad1.left_stick_x * DriveConfig.SPEED_STRAFE;
+        double turn = gamepad1.right_stick_x * DriveConfig.SPEED_TURN;
 
-        double frontLeft = forward + strafe + turn;
-        double frontRight = forward - strafe - turn;
-        double backLeft = forward - strafe + turn;
-        double backRight = forward + strafe - turn;
+        // Shift the heading so stick-forward means the way this alliance's driver is facing.
+        double forwardDeg = alliance == Alliance.BLUE
+                ? DriveConfig.FIELD_FORWARD_DEG_BLUE : DriveConfig.FIELD_FORWARD_DEG_RED;
+        double heading = follower.pose().heading() - Math.toRadians(forwardDeg);
 
-        double max = Math.max(1.0, Math.max(Math.abs(frontLeft), Math.max(Math.abs(frontRight),
-                Math.max(Math.abs(backLeft), Math.abs(backRight)))));
-
-        RobotHardware.setReversed(hardware.frontLeft, DriveConfig.REVERSE_FRONT_LEFT);
-        RobotHardware.setReversed(hardware.frontRight, DriveConfig.REVERSE_FRONT_RIGHT);
-        RobotHardware.setReversed(hardware.backLeft, DriveConfig.REVERSE_BACK_LEFT);
-        RobotHardware.setReversed(hardware.backRight, DriveConfig.REVERSE_BACK_RIGHT);
-        setDrivePower(frontLeft / max, frontRight / max, backLeft / max, backRight / max);
+        DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, heading);
+        follower.manual(powers);
+        follower.update();
     }
 
-    private void updateMechanisms() {
-        if (gamepad1.dpad_down && !lastDpadDown && hardware.pinpoint != null) {
-            Pose2D currentPose = hardware.pinpoint.getPosition();
-            hardware.pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 133.75, 5.75,
-                    AngleUnit.DEGREES, currentPose.getHeading(AngleUnit.DEGREES)));
-        }
-        lastDpadDown = gamepad1.dpad_down;
+    /**
+     * Gamepad 2 right bumper: set the heading to the nearest multiple of 90 degrees, keeping X and Y.
+     * Square the robot against any wall, press it, and heading drift is gone.
+     */
+    private Pose updateHeadingSquare(Pose pose) {
+        boolean pressed = gamepad2.right_bumper && !lastSquareHeading;
+        lastSquareHeading = gamepad2.right_bumper;
+        if (!pressed) return pose;
 
-        double trigger = gamepad1.right_trigger - gamepad1.left_trigger;
-        double intakeCommand = 0.0;
-        if (trigger > IntakeConfig.TRIGGER_DEADBAND) intakeCommand = 1.0;
-        if (trigger < -IntakeConfig.TRIGGER_DEADBAND) intakeCommand = -1.0;
-        intake.update(intakeCommand);
+        double quarterTurn = Math.PI / 2.0;
+        double squared = Math.round(pose.heading() / quarterTurn) * quarterTurn;
+        Pose fixed = new Pose(pose.x(), pose.y(), squared);
+        follower.setPose(fixed);
+        headingJustSquared = true;
+        gamepad2.rumble(150);
+        return fixed;
+    }
 
-        shooter.setEnabled(gamepad1.right_bumper);
+    private void updateMechanisms(Pose pose) {
+        boolean shooterOn = gamepad1.right_trigger > ShooterConfig.TRIGGER_THRESHOLD;
+        shooter.setEnabled(shooterOn);
         shooter.update();
 
-        if (gamepad2.dpad_up && !lastDpadUp) turretTracking = !turretTracking;
+        if (gamepad1.left_trigger > IntakeConfig.TRIGGER_DEADBAND) {
+            intake.update(-1.0); // eject: both stages backwards
+        } else {
+            intake.update(gamepad1.left_bumper ? 1.0 : 0.0,
+                    gamepad1.right_bumper ? 1.0 : 0.0, shooterOn);
+        }
+
+        if (gamepad2.dpad_up && !lastDpadUp) {
+            turretTracking = !turretTracking;
+            turret.clearFault();
+        }
         if (turretTracking) {
             if (gamepad2.dpad_left && !lastDpadLeft) turret.nudgeAimTrimDeg(-TurretConfig.AIM_TRIM_STEP_DEG);
             if (gamepad2.dpad_right && !lastDpadRight) turret.nudgeAimTrimDeg(TurretConfig.AIM_TRIM_STEP_DEG);
-            turret.update(false, false, true);
+            turret.track(pose.x(), pose.y(), pose.heading(), alliance);
         } else {
-            turret.update(gamepad2.dpad_left, gamepad2.dpad_right, false);
+            turret.manual(gamepad2.dpad_left, gamepad2.dpad_right);
         }
         lastDpadUp = gamepad2.dpad_up;
         lastDpadLeft = gamepad2.dpad_left;
         lastDpadRight = gamepad2.dpad_right;
-        flower.update(gamepad2.x, gamepad2.y);
-        blocker.update(gamepad2.a);
+        flower.setDown(gamepad2.x);
+        blocker.setOpen(gamepad2.a);
     }
 
-    private void updateTelemetry() {
+    private void updateTelemetry(Pose pose) {
         showMissing();
+        telemetry.addData("Alliance", alliance);
         telemetry.addData("Driver 2", driver2Connected() ? "connected" : "NOT CONNECTED - press Start+B on it");
-        telemetry.addData("Blocker (A)", blocker.isUp() ? "UP" : "DOWN");
-        telemetry.addData("Flower (X down, Y up)", flower.isDown() ? "DOWN" : "UP");
-        telemetry.addData("Turret power L/R (dpad)",
-                String.format(Locale.US, "%+.2f / %+.2f", turret.getLeftPower(), turret.getRightPower()));
-        showPosition();
-        telemetry.addData("Turret tracking (dpad up)", !turretTracking ? "OFF (manual L/R)"
-                : turret.canHoldPosition() ? (turret.isHolding() ? "TRACKING" : "AIMING")
-                : "NEEDS pinpoint + turret encoder");
-        telemetry.addData("Turret aim trim (dpad L/R)", String.format(Locale.US, "%+.2f deg", turret.getAimTrimDeg()));
-        telemetry.addData("Turret angle deg (+ = right) / encoder ticks", String.format(Locale.US, "%+.1f / %+d",
+        showPose(pose);
+        if (headingJustSquared) telemetry.addLine("Heading squared to nearest 90 (gamepad 2 right bumper)");
+        telemetry.addData("Blocker (hold A, driver 2)", blocker.isOpen() ? "OPEN" : "closed");
+        telemetry.addData("Flower (hold X, driver 2)", flower.isDown() ? "DOWN" : "up");
+
+        telemetry.addData("Turret (dpad up)", turretStatus());
+        if (turretTracking && turret.getFault() != null) telemetry.addLine("!! TURRET FAULT: " + turret.getFault());
+        if (turretTracking) {
+            telemetry.addData("Tracking hive / distance", String.format(Locale.US, "%d / %.1f in",
+                    turret.getHive(), turret.getHiveDistanceIn()));
+            telemetry.addData("Aim desired / error / trim (deg)", String.format(Locale.US, "%+.1f / %+.1f / %+.1f",
+                    turret.getDesiredAngleDeg(), turret.getAimErrorDeg(), turret.getAimTrimDeg()));
+        }
+        telemetry.addData("Turret angle deg (+ = right) / ticks", String.format(Locale.US, "%+.1f / %+d",
                 turret.getTurretAngleDeg(), turret.getEncoderTicks()));
-        telemetry.addData("Turret aim error deg", String.format(Locale.US, "%+.1f", turret.getAimErrorDeg()));
-        telemetry.addData("Intake stage 1", stageStatus(hardware.intakeStage1, intake.getStage1Power()));
-        telemetry.addData("Intake stage 2", stageStatus(hardware.intakeStage2, intake.getStage2Power()));
-        telemetry.addData("Shooter (hold RB)", shooter.isEnabled() ? "ON" : "OFF");
+        telemetry.addData("Turret speed deg/s (tune feedforward)", String.format(Locale.US, "%+.1f",
+                turret.getTurretSpeedDegPerSec()));
+        telemetry.addData("Turret power L/R", String.format(Locale.US, "%+.2f / %+.2f",
+                turret.getLeftPower(), turret.getRightPower()));
+
+        telemetry.addData("Intake stage 1 (hold LB)", stageStatus(hardware.intakeStage1, intake.getStage1Power()));
+        telemetry.addData("Intake stage 2 (hold RB)", stageStatus(hardware.intakeStage2, intake.getStage2Power()));
+        telemetry.addData("Shooter (hold RT)", String.format(Locale.US,
+                shooter.isEnabled() ? "ON - %.0f/%.0f/%.0f RPM (L/R/target)"
+                        : "OFF - %.0f/%.0f/%.0f RPM (L/R/target)",
+                shooter.getLeftRpm(), shooter.getRightRpm(), shooter.getTargetRpm()));
+
+        TelemetryPacket packet = new TelemetryPacket();
+        packet.put("Robot X (in)", pose.x());
+        packet.put("Robot Y (in)", pose.y());
+        packet.put("Robot Heading (deg)", Math.toDegrees(pose.heading()));
+        packet.put("Turret Angle (deg)", turret.getTurretAngleDeg());
+        packet.put("Turret Desired (deg)", turret.getDesiredAngleDeg());
+        packet.put("Turret Aim Error (deg)", turret.getAimErrorDeg());
+        packet.put("Turret Target X (in)", turret.getHiveX());
+        packet.put("Turret Target Y (in)", turret.getHiveY());
+        packet.put("PID P", TurretConfig.PID_P);
+        packet.put("PID I", TurretConfig.PID_I);
+        packet.put("PID D", TurretConfig.PID_D);
+
+        double fieldX = pose.x() - 72.0;
+        double fieldY = pose.y() - 72.0;
+        double targetFieldX = turret.getHiveX() - 72.0;
+        double targetFieldY = turret.getHiveY() - 72.0;
+
+        Canvas field = packet.fieldOverlay();
+        field.setStrokeWidth(1);
+        field.setStroke("#3F51B5");
+        field.strokeCircle(fieldX, fieldY, 9.0);
+        double headingEndX = fieldX + 12.0 * Math.cos(pose.heading());
+        double headingEndY = fieldY + 12.0 * Math.sin(pose.heading());
+        field.strokeLine(fieldX, fieldY, headingEndX, headingEndY);
+
+        double turretHeading = pose.heading()
+                + Math.toRadians(TurretConfig.SHOOTER_ZERO_DEG)
+                - Math.toRadians(turret.getTurretAngleDeg());
+        double turretEndX = fieldX + 18.0 * Math.cos(turretHeading);
+        double turretEndY = fieldY + 18.0 * Math.sin(turretHeading);
+        field.setStroke("#00BCD4");
+        field.strokeLine(fieldX, fieldY, turretEndX, turretEndY);
+
+        if (turretTracking && turret.getHive() != 0) {
+            field.setStroke("#FF5722");
+            field.strokeCircle(targetFieldX, targetFieldY, 3.0);
+            field.strokeLine(fieldX, fieldY, targetFieldX, targetFieldY);
+        }
+        FtcDashboard.getInstance().sendTelemetryPacket(packet);
         telemetry.update();
     }
 
-    /** Where the Pinpoint thinks the robot is: X/Y in inches from the start point, heading in degrees (+ = left). */
-    private void showPosition() {
-        if (hardware.pinpoint == null) {
-            telemetry.addData("Robot position", "NO PINPOINT in robot config");
-            return;
-        }
-        Pose2D pose = hardware.pinpoint.getPosition();
-        telemetry.addData("Robot X / Y (in)", String.format(Locale.US, "%+.1f / %+.1f",
-                pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH)));
-        telemetry.addData("Robot heading (deg, + = left)", String.format(Locale.US, "%+.1f", pose.getHeading(AngleUnit.DEGREES)));
+    private String turretStatus() {
+        if (!turretTracking) return "MANUAL (dpad left/right)";
+        if (!turret.canTrack()) return "NEEDS turret encoder";
+        if (turret.getFault() != null) return "FAULT - press dpad up twice to retry";
+        return turret.isAimed() ? "TRACKING - on target" : "TRACKING - aiming";
+    }
+
+    /** Where Pedro thinks the robot is: X/Y in inches, heading in degrees (+ = left). */
+    private void showPose(Pose pose) {
+        telemetry.addData("Robot X / Y (in)", String.format(Locale.US, "%+.1f / %+.1f", pose.x(), pose.y()));
+        telemetry.addData("Robot heading (deg, + = left)", String.format(Locale.US, "%+.1f",
+                Math.toDegrees(pose.heading())));
     }
 
     private void showMissing() {
@@ -183,16 +302,14 @@ public class NewRobotDrive extends OpMode {
                 amps < 0.05 ? "   NO POWER - check wire/port" : "");
     }
 
-    private void setDrivePower(double frontLeft, double frontRight, double backLeft, double backRight) {
-        if (hardware.frontLeft != null) hardware.frontLeft.setPower(Range.clip(frontLeft, -1.0, 1.0));
-        if (hardware.frontRight != null) hardware.frontRight.setPower(Range.clip(frontRight, -1.0, 1.0));
-        if (hardware.backLeft != null) hardware.backLeft.setPower(Range.clip(backLeft, -1.0, 1.0));
-        if (hardware.backRight != null) hardware.backRight.setPower(Range.clip(backRight, -1.0, 1.0));
-    }
-
     @Override
     public void stop() {
-        if (hardware != null) setDrivePower(0.0, 0.0, 0.0, 0.0);
+        if (hardware != null) {
+            if (hardware.frontLeft != null) hardware.frontLeft.setPower(0.0);
+            if (hardware.frontRight != null) hardware.frontRight.setPower(0.0);
+            if (hardware.backLeft != null) hardware.backLeft.setPower(0.0);
+            if (hardware.backRight != null) hardware.backRight.setPower(0.0);
+        }
         if (intake != null) intake.stop();
         if (shooter != null) shooter.stop();
         if (turret != null) turret.stop();
