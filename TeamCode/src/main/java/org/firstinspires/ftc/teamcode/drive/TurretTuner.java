@@ -14,16 +14,14 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.Locale;
 
-/**
- * Measures the turret encoder ratio and direction. Aim the turret at a fixed mark, capture the
- * start, rotate the whole robot a known signed angle, then manually re-aim at the same mark.
- */
+// finds the turret encoder ratio and direction
+// aim at a mark, capture, turn the robot a known angle, then re-aim at the same mark
 @Config("Turret Tuner")
 @TeleOp(name = "Tuner: Turret Encoder", group = "Test")
 public class TurretTuner extends OpMode {
-    /** Signed robot rotation for one trial. Positive is counter-clockwise/left, negative is right. */
+    // how far you turn the robot, + is left
     public static double KNOWN_ROBOT_ROTATION_DEG = 180.0;
-    /** Use the Pinpoint's measured rotation instead of KNOWN_ROBOT_ROTATION_DEG. */
+    // use the pinpoint rotation instead of the known angle
     public static boolean USE_PINPOINT_ROTATION = false;
 
     private RobotHardware hardware;
@@ -53,7 +51,7 @@ public class TurretTuner extends OpMode {
     public void loop() {
         follower.update();
 
-        // The tuner never enables hold: the operator must align the turret visually.
+        // no hold here, you line up the turret by eye
         turret.manual(gamepad1.dpad_left, gamepad1.dpad_right);
 
         boolean aPressed = gamepad1.a && !lastA;
@@ -91,12 +89,11 @@ public class TurretTuner extends OpMode {
             return;
         }
 
-        // Re-aiming at the same field mark means turret rotation = -robot rotation.
+        // aiming at the same mark means turret rotation = -robot rotation
         double ratio = Math.abs(latestTicks) * 360.0
                 / (TurretConfig.ENCODER_TICKS_PER_REV * Math.abs(latestRotation));
         ratioSum += ratio;
-        // Robot turns left (+), the turret turns right to hold the mark, and right is the positive turret direction.
-        // So with ENCODER_REVERSED false, ticks and robot rotation must have the SAME sign.
+        // robot turns left (+) so turret turns right (+), so ticks and rotation should have the same sign
         signedEvidence += Math.signum(latestTicks * latestRotation);
         samples++;
         warning = "Saved sample " + samples + ". Repeat in both directions for best accuracy.";

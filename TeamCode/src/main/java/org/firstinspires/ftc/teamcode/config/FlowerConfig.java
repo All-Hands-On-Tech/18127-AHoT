@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.config;
 
 import com.acmerobotics.dashboard.config.Config;
 
-/** Flower servo positions, 0.0 to 1.0. Changes apply live. */
+// flower servo positions (0-1)
 @Config("05 Flower")
 public final class FlowerConfig {
     private FlowerConfig() {}

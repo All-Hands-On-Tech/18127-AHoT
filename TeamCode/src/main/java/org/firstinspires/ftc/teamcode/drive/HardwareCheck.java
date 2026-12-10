@@ -15,13 +15,10 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Runs one configured device at a time so you can see which physical part each
- * name controls. Uses gamepad 1 only.
- *   D-pad up/down: pick a device
- *   Motor or continuous servo: hold A forward, hold B backward
- *   Servo: d-pad right/left +/-0.05, right/left bumper +/-0.01 (shows the number to copy into config)
- */
+// runs one device at a time so you can see what each config name is (gamepad 1)
+// dpad up/down picks a device
+// motors and CR servos: hold A forward, B backward
+// servos: dpad right/left +-0.05, bumpers +-0.01, copy the number into config
 @TeleOp(name = "Hardware Check", group = "Test")
 public class HardwareCheck extends OpMode {
     private static final double TEST_POWER = 0.3;

@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Two flywheel motors with live-tunable closed-loop velocity control. */
+// two flywheel motors with velocity control
 public class Shooter {
     private final DcMotorEx left;
     private final DcMotorEx right;

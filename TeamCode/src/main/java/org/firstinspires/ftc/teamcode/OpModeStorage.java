@@ -4,14 +4,12 @@ import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.Alliance;
 
-/**
- * Values handed from one OpMode to the next (Auto to TeleOp). They live as long as the Robot Controller app runs,
- * so every handoff carries a timestamp and is ignored once it is older than the limit the reader passes in.
- */
+// Passes values from auto to teleop. Statics stay alive until the app restarts,
+// so each value is timestamped and ignored if it's too old.
 public final class OpModeStorage {
     private OpModeStorage() {}
 
-    /** Last alliance picked. TeleOp starts with this selected. */
+    // last alliance picked, teleop starts on this one
     public static Alliance alliance = Alliance.RED;
 
     private static Pose endPose;
@@ -21,14 +19,14 @@ public final class OpModeStorage {
     private static int turretZeroTicks;
     private static long turretZeroMillis;
 
-    /** Call from an Auto's stop() so TeleOp can start from where the robot ended. */
+    // call in auto stop() so teleop starts where auto ended
     public static void saveEndPose(Pose pose) {
         if (pose == null) return;
         endPose = pose;
         endPoseMillis = System.currentTimeMillis();
     }
 
-    /** The saved end pose, or null if there is none or it is older than maxAgeSeconds. */
+    // null if nothing saved or it's older than maxAgeSeconds
     public static Pose freshEndPose(double maxAgeSeconds) {
         if (endPose == null) return null;
         return ageSeconds(endPoseMillis) <= maxAgeSeconds ? endPose : null;
@@ -38,7 +36,7 @@ public final class OpModeStorage {
         return endPose == null ? -1.0 : ageSeconds(endPoseMillis);
     }
 
-    /** Saves which encoder reading means "turret centered", so the zero survives going from Auto to TeleOp. */
+    // encoder value where the turret is centered, kept between auto and teleop
     public static void saveTurretZero(int ticks) {
         turretZeroSaved = true;
         turretZeroTicks = ticks;

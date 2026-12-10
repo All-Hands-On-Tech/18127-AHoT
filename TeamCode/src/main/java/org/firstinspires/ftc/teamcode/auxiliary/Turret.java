@@ -9,15 +9,10 @@ import org.firstinspires.ftc.teamcode.config.Alliance;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/**
- * Two continuous servos plus a Through Bore encoder.
- *
- * manual(): dpad left/right drive the turret, let go and it stops.
- * track(): aims the shooter at the closer of the alliance's two hives, using the robot pose from Pedro.
- *
- * Turret angle is in degrees: 0 = centered when the robot was initialised, positive = the way dpad RIGHT turns it.
- * Robot heading is counter-clockwise positive, so when the robot turns left the turret must turn right.
- */
+// turret: 2 CR servos + through bore encoder
+// manual() = dpad control, track() = aim at the closest hive using pedro's pose
+// angle is in degrees, 0 is centered at init, positive is the way dpad right turns it
+// heading is ccw positive so if the robot turns left the turret has to turn right
 public class Turret {
     private final CRServo left;
     private final CRServo right;
@@ -28,7 +23,7 @@ public class Turret {
     private double leftPower;
     private double rightPower;
 
-    // Turret angle and speed
+    // angle and speed
     private double angleDeg;
     private int rawTicks;
     private boolean haveAngle;
@@ -36,7 +31,7 @@ public class Turret {
     private double lastAngleSec;
     private double speedDegPerSec;
 
-    // Tracking
+    // tracking
     private Alliance trackedAlliance;
     private int hive;                 // 0 = none yet, 1 or 2
     private double hiveX;
@@ -50,13 +45,13 @@ public class Turret {
     private double lastRateSec;
     private double targetRateDegPerSec;
 
-    // Position PID
+    // pid
     private double pidIntegralDeg;
     private double previousPidErrorDeg;
     private double filteredDerivativeDegPerSec;
     private double lastPidSec;
 
-    // Fault: tracking turns itself off if the turret does not move the way it is driven
+    // tracking shuts off if the turret isnt moving the way we drive it
     private String fault;
     private boolean driving;
     private double driveSign;
@@ -72,7 +67,7 @@ public class Turret {
         int zero = now;
         boolean fromHandoff = false;
         if (encoder != null && OpModeStorage.hasFreshTurretZero(TurretConfig.ZERO_HANDOFF_MAX_AGE_S)) {
-            // The last OpMode may have left the turret turned. Keep its zero instead of treating this spot as center.
+            // last opmode might have left the turret turned, so keep its zero
             int saved = OpModeStorage.turretZeroTicks();
             if (Math.abs(angleFor(now - saved)) <= 360.0) {
                 zero = saved;
@@ -84,9 +79,9 @@ public class Turret {
         if (encoder != null) OpModeStorage.saveTurretZero(encoderZeroTicks);
     }
 
-    // ------------------------------------------------------------------ manual
+    // manual
 
-    /** Dpad control. Always call this (or track) once per loop. */
+    // dpad control, call this or track() every loop
     public void manual(boolean dpadLeft, boolean dpadRight) {
         readSensors();
         driving = false;
@@ -102,12 +97,10 @@ public class Turret {
         setPower(power);
     }
 
-    // ---------------------------------------------------------------- tracking
+    // tracking
 
-    /**
-     * Aim at the closer of the alliance's two hives. Pose is Pedro's: inches, radians, heading counter-clockwise.
-     * Call once per loop.
-     */
+    // aim at the closer hive, call every loop
+    // pose is from pedro (inches, radians, ccw heading)
     public void track(double robotX, double robotY, double headingRad, Alliance alliance) {
         readSensors();
         if (encoder == null || fault != null) {
@@ -117,7 +110,7 @@ public class Turret {
             return;
         }
 
-        // Turret pivot in field coordinates (it is usually not at the robot's tracking point).
+        // turret pivot position on the field (not the same as the robot center)
         double cos = Math.cos(headingRad);
         double sin = Math.sin(headingRad);
         double pivotX = robotX + TurretConfig.PIVOT_FORWARD_IN * cos - TurretConfig.PIVOT_LEFT_IN * sin;
@@ -125,8 +118,8 @@ public class Turret {
 
         selectHive(pivotX, pivotY, alliance);
 
-        // Shooter field direction = heading + zero offset - turret angle (turret angle is clockwise-positive).
-        // Solving for the angle that points it at the hive:
+        // shooter direction = heading + zero offset - turret angle (turret is cw positive)
+        // solve for the turret angle that points at the hive
         double bearingRad = Math.atan2(hiveY - pivotY, hiveX - pivotX);
         double baseDesiredDeg = wrapDeg(Math.toDegrees(
                 headingRad + Math.toRadians(TurretConfig.SHOOTER_ZERO_DEG) - bearingRad));
@@ -152,7 +145,7 @@ public class Turret {
         setPower(fault != null ? 0.0 : power);
     }
 
-    /** Picks the closer hive, but only switches when the other one is clearly closer. */
+    // pick the closer hive, only switch if the other one is clearly closer
     private void selectHive(double pivotX, double pivotY, Alliance alliance) {
         double x1, y1, x2, y2;
         if (alliance == Alliance.BLUE) {
@@ -185,7 +178,7 @@ public class Turret {
         hiveDistanceIn = hive == 1 ? d1 : d2;
     }
 
-    /** How fast the needed turret angle is changing (from the robot spinning or driving), filtered. */
+    // how fast the target angle is changing from the robot moving, smoothed
     private void updateTargetRate(double baseDesiredDeg) {
         double now = nowSec();
         if (!haveRate) {
@@ -202,19 +195,13 @@ public class Turret {
         lastRateSec = now;
     }
 
-    /**
-     * An aim angle repeats every 360 degrees. For an infinite-rotation turret, choose the equivalent
-     * copy that is closest to the encoder angle, regardless of the magnitude of that angle.
-     */
+    // angles repeat every 360, so pick the one closest to where the turret is now
     private double fitToTravel(double desired) {
         int turns = (int) Math.round((angleDeg - desired) / 360.0);
         return desired + 360.0 * turns;
     }
 
-    /**
-     * Catches a wrong ENCODER_REVERSED or a dead/blocked turret: driving hard while the angle does not move
-     * the way it is being driven would otherwise run the turret into its stop at full power.
-     */
+    // catches a flipped ENCODER_REVERSED or a stuck turret so it doesnt slam into its stop at full power
     private void checkStall(double power) {
         double now = nowSec();
         if (Math.abs(power) < TurretConfig.STALL_POWER) {
@@ -241,7 +228,7 @@ public class Turret {
         }
     }
 
-    // ----------------------------------------------------------------- sensors
+    // sensors
 
     private void readSensors() {
         if (encoder == null) return;
@@ -265,9 +252,9 @@ public class Turret {
         return ticks * 360.0 / perTurretRev;
     }
 
-    // ----------------------------------------------------------------- helpers
+    // helpers
 
-    /** Basic PID position control. Error is in degrees; output is servo power. */
+    // simple pid, error in degrees, output is servo power
     private double pidPower(double errorDeg) {
         double now = nowSec();
         if (Math.abs(errorDeg) <= TurretConfig.AIM_DEADBAND_DEG) {
@@ -319,7 +306,7 @@ public class Turret {
         return System.nanoTime() / 1.0e9;
     }
 
-    // ---------------------------------------------------------------- accessors
+    // accessors
 
     public void nudgeAimTrimDeg(double deltaDeg) { trimDeg += deltaDeg; }
     public void clearFault() {

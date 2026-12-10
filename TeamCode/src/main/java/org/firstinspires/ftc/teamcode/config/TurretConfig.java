@@ -2,16 +2,13 @@ package org.firstinspires.ftc.teamcode.config;
 
 import com.acmerobotics.dashboard.config.Config;
 
-/**
- * Turret settings. Turret angle: 0 = where the turret sat when the robot was initialised (centered),
- * positive = the direction dpad RIGHT turns it (clockwise seen from above).
- * Hive coordinates are in Pedro field inches.
- */
+// turret angle: 0 is centered at init, positive is the way dpad right turns it (cw from above)
+// hive positions are in pedro field inches
 @Config("04 Turret")
 public final class TurretConfig {
     private TurretConfig() {}
 
-    // ---- Hives (targets). The turret aims at whichever of the alliance's two is closer. ----
+    // hives, turret aims at whichever one is closer
     public static double RED_HIVE_1_X = 57.53;
     public static double RED_HIVE_1_Y = 59.24;
     public static double RED_HIVE_2_X = 57.53;
@@ -21,78 +18,78 @@ public final class TurretConfig {
     public static double BLUE_HIVE_2_X = 84.28;
     public static double BLUE_HIVE_2_Y = 81.63;
 
-    /** The other hive must be this much closer (inches) before the turret switches to it. Stops flip-flopping. */
+    // other hive has to be this many inches closer before we switch (stops flip flopping)
     public static double TARGET_SWITCH_MARGIN_IN = 3.0;
 
-    // ---- Geometry ----
-    /** Direction the shooter points, relative to robot forward, when the turret reads 0. Degrees, + = left. */
+    // geometry
+    // where the shooter points when the turret reads 0, degrees, + is left
     public static double SHOOTER_ZERO_DEG = 0.0;
 
-    /** Turret pivot position relative to the robot's tracking point, inches. Forward is +. */
+    // turret pivot offset from robot center in inches, + is forward
     public static double PIVOT_FORWARD_IN = 0.0;
 
-    /** Turret pivot position relative to the robot's tracking point, inches. Left is +. */
+    // turret pivot offset from robot center in inches, + is left
     public static double PIVOT_LEFT_IN = 0.0;
 
-    // ---- Manual ----
-    /** Servo power for manual dpad control. */
+    // manual
+    // power for dpad control
     public static double MANUAL_POWER = 1.0;
 
-    /** Set true only if the right servo must spin opposite the left servo. */
+    // flip if the right servo needs to spin opposite the left
     public static boolean RIGHT_REVERSED = false;
 
-    // ---- Encoder ----
-    /** REV Through Bore encoder counts per encoder revolution. */
+    // encoder
+    // through bore ticks per rev
     public static double ENCODER_TICKS_PER_REV = 8192;
 
-    /** Encoder revolutions for one full turret revolution. */
+    // encoder revs per turret rev
     public static double ENCODER_REVS_PER_TURRET_REV = 5.2;
 
-    /** Flip this if dpad RIGHT makes the turret angle in telemetry go DOWN. Tracking runs away if it is wrong. */
+    // flip if dpad right makes the angle go down, tracking runs away if this is wrong
     public static boolean ENCODER_REVERSED = true;
 
-    /** The saved turret zero (from the last Auto/TeleOp) is only trusted if that OpMode ended this recently. */
+    // only use the saved turret zero if the last opmode ended this recently
     public static double ZERO_HANDOFF_MAX_AGE_S = 180.0;
 
-    // ---- Tracking control: basic position PID ----
-    /** Proportional gain. Increase if the turret is too slow; decrease if it oscillates. */
+    // tracking pid
+    // raise if too slow, lower if it oscillates
     public static double PID_P = 0.008;
 
-    /** Integral gain. Increase only for a small persistent offset; decrease to prevent windup/slow drift. */
+    // only raise if it sits a little off target
     public static double PID_I = 0.0;
 
-    /** Derivative gain. Increase to damp overshoot; decrease if it chatters or reacts to encoder noise. */
+    // raise to stop overshoot, lower if it gets jittery
     public static double PID_D = 0.0015;
 
-    /** Derivative filter strength, 0 to 1. Lower is smoother but slower; 0.2 is a good start for servo noise. */
+    // d filter 0-1, lower is smoother but slower
     public static double PID_D_FILTER = 0.2;
 
-    /** Limits accumulated integral error and helps prevent integrator windup. */
+    // cap on the integral so it doesnt wind up
     public static double PID_I_LIMIT_DEG = 20.0;
 
-    /** Optional feedforward power per degree/second of target movement. */
+    // extra power per deg/s the target is moving
     public static double AIM_FEEDFORWARD = 0.0;
 
-    /** Smallest power that makes the servos actually move; used whenever tracking wants any movement. */
+    // min power that actually moves the servos
     public static double AIM_MIN_POWER = 0.05;
 
-    /** Highest tracking power. */
+    // max tracking power
     public static double AIM_MAX_POWER = 1.0;
 
-    /** Aim error below this many degrees counts as aimed (no correction). */
+    // close enough, no correction under this many degrees
     public static double AIM_DEADBAND_DEG = 1.5;
 
-    /** Dpad left/right adjustment applied to the tracked aim, in degrees per press. */
+    // degrees of trim per dpad press while tracking
     public static double AIM_TRIM_STEP_DEG = 3.0;
 
-    /** Smoothing for target and turret speed readings, 0 to 1. Lower is smoother but slower to react. */
+    // speed smoothing 0-1, lower is smoother but slower
     public static double RATE_FILTER = 0.3;
 
-    // ---- Safety: tracking switches itself off if the turret will not move the way it is driven ----
-    /** Power at or above this counts as "really driving" for the stall check. */
+    // stall check, turns tracking off if the turret isnt moving
+    // power above this counts as actually driving
     public static double STALL_POWER = 0.3;
 
-    /** Driving at STALL_POWER for this long without moving STALL_PROGRESS_DEG trips the fault. */
+    // how long it can push without moving before it gives up
     public static double STALL_SECONDS = 0.8;
     public static double STALL_PROGRESS_DEG = 3.0;
 }

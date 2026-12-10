@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.teamcode.config.FlowerConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Flower ramp on two position servos. It is down only while the button is held; let go and it comes back up. */
+// flower on two servos, down while the button is held, up when released
 public class FlowerMech {
     private final Servo left;
     private final Servo right;
@@ -18,7 +18,7 @@ public class FlowerMech {
         apply();
     }
 
-    /** Pass the raw button state every loop (also applies Dashboard position changes right away). */
+    // call every loop with the button
     public void setDown(boolean down) {
         this.down = down;
         apply();

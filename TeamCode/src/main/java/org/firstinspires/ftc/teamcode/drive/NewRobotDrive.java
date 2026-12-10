@@ -30,16 +30,12 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.Locale;
 
-/**
- * INIT: press B (red) or X (blue) on either gamepad to pick the alliance. It also mirrors the turret's hives.
- * Driver 1: left stick drive (field centric, Pedro), right stick turn, hold left bumper intake stage 1,
- * hold right bumper intake stage 2, hold right trigger shooter, hold left trigger to run both intake stages backwards.
- * Driver 2: dpad up toggles hive tracking, dpad left/right trims the tracked aim
- * (manual left/right turret control when tracking is off), hold X to lower the flower (it comes back up on release),
- * hold A to keep the blocker open (it closes on release), right bumper squares the robot's heading
- * to the nearest 90 degrees (push the robot flat against a wall first).
- * Tuning lives in the Dashboard config pages 00 through 06.
- */
+// init: B = red, X = blue
+// driver 1: left stick drive (field centric), right stick turn, LB intake stage 1, RB stage 2,
+//   RT shooter, LT runs intake backwards
+// driver 2: dpad up toggles tracking, dpad left/right trims aim (or moves turret if tracking is off),
+//   hold X flower down, hold A blocker open, dpad down relocalize, RB squares heading to 90 (be against a wall)
+// tuning is on dashboard pages 00-06
 @TeleOp(name = "Drive: New Robot", group = "Main")
 @SuppressWarnings("unused")
 public class NewRobotDrive extends OpMode {
@@ -60,13 +56,15 @@ public class NewRobotDrive extends OpMode {
     private boolean lastDpadRight;
     private boolean lastSquareHeading;
     private boolean headingJustSquared;
+    private boolean lastRelocalize;
+    private boolean justRelocalized;
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         hardware = new RobotHardware(hardwareMap);
-        // Created after RobotHardware so Pedro's motor setup is the one that sticks.
+        // made after RobotHardware so pedro sets up the motors last
         follower = Constants.create(hardwareMap);
         intake = new Intake(hardware);
         shooter = new Shooter(hardware);
@@ -114,11 +112,12 @@ public class NewRobotDrive extends OpMode {
         updateDrive();
         Pose pose = follower.pose();
         pose = updateHeadingSquare(pose);
+        pose = updateAllianceRelocalization(pose);
         updateMechanisms(pose);
         updateTelemetry(pose);
     }
 
-    /** Where the robot starts: the Auto's end pose if one just ran, otherwise this alliance's default. */
+    // start at the auto end pose if auto just ran, otherwise the alliance default
     private void applyStartPose() {
         Pose fromAuto = OpModeStorage.freshEndPose(DriveConfig.AUTO_HANDOFF_MAX_AGE_S);
         startFromAuto = fromAuto != null;
@@ -133,13 +132,13 @@ public class NewRobotDrive extends OpMode {
         }
     }
 
-    // Pedro field-centric drive
+    // field centric drive
     private void updateDrive() {
         double forward = -gamepad1.left_stick_y * DriveConfig.SPEED_FORWARD;
         double lateral = gamepad1.left_stick_x * DriveConfig.SPEED_STRAFE;
         double turn = gamepad1.right_stick_x * DriveConfig.SPEED_TURN;
 
-        // Shift the heading so stick-forward means the way this alliance's driver is facing.
+        // offset heading so forward is the way the driver faces
         double forwardDeg = alliance == Alliance.BLUE
                 ? DriveConfig.FIELD_FORWARD_DEG_BLUE : DriveConfig.FIELD_FORWARD_DEG_RED;
         double heading = follower.pose().heading() - Math.toRadians(forwardDeg);
@@ -149,10 +148,7 @@ public class NewRobotDrive extends OpMode {
         follower.update();
     }
 
-    /**
-     * Gamepad 2 right bumper: set the heading to the nearest multiple of 90 degrees, keeping X and Y.
-     * Square the robot against any wall, press it, and heading drift is gone.
-     */
+    // driver 2 RB: snap heading to the nearest 90, push against a wall first
     private Pose updateHeadingSquare(Pose pose) {
         boolean pressed = gamepad2.right_bumper && !lastSquareHeading;
         lastSquareHeading = gamepad2.right_bumper;
@@ -163,6 +159,27 @@ public class NewRobotDrive extends OpMode {
         Pose fixed = new Pose(pose.x(), pose.y(), squared);
         follower.setPose(fixed);
         headingJustSquared = true;
+        justRelocalized = false;
+        gamepad2.rumble(150);
+        return fixed;
+    }
+
+    // driver 2 dpad down: reset to the wall point and snap heading to 90
+    private Pose updateAllianceRelocalization(Pose pose) {
+        boolean pressed = gamepad2.dpad_down && !lastRelocalize;
+        lastRelocalize = gamepad2.dpad_down;
+        if (!pressed) return pose;
+
+        double x = alliance == Alliance.BLUE
+                ? DriveConfig.BLUE_RELOCALIZE_X : DriveConfig.RED_RELOCALIZE_X;
+        double y = alliance == Alliance.BLUE
+                ? DriveConfig.BLUE_RELOCALIZE_Y : DriveConfig.RED_RELOCALIZE_Y;
+        double quarterTurn = Math.PI / 2.0;
+        double squared = Math.round(pose.heading() / quarterTurn) * quarterTurn;
+        Pose fixed = new Pose(x, y, squared);
+        follower.setPose(fixed);
+        justRelocalized = true;
+        headingJustSquared = false;
         gamepad2.rumble(150);
         return fixed;
     }
@@ -203,6 +220,7 @@ public class NewRobotDrive extends OpMode {
         telemetry.addData("Driver 2", driver2Connected() ? "connected" : "NOT CONNECTED - press Start+B on it");
         showPose(pose);
         if (headingJustSquared) telemetry.addLine("Heading squared to nearest 90 (gamepad 2 right bumper)");
+        if (justRelocalized) telemetry.addLine("Alliance wall point relocalized (gamepad 2 dpad down)");
         telemetry.addData("Blocker (hold A, driver 2)", blocker.isOpen() ? "OPEN" : "closed");
         telemetry.addData("Flower (hold X, driver 2)", flower.isDown() ? "DOWN" : "up");
 
@@ -278,7 +296,7 @@ public class NewRobotDrive extends OpMode {
         return turret.isAimed() ? "TRACKING - on target" : "TRACKING - aiming";
     }
 
-    /** Where Pedro thinks the robot is: X/Y in inches, heading in degrees (+ = left). */
+    // pedro pose, inches and degrees
     private void showPose(Pose pose) {
         telemetry.addData("Robot X / Y (in)", String.format(Locale.US, "%+.1f / %+.1f", pose.x(), pose.y()));
         telemetry.addData("Robot heading (deg, + = left)", String.format(Locale.US, "%+.1f",
@@ -293,7 +311,7 @@ public class NewRobotDrive extends OpMode {
         return gamepad2.getGamepadId() != Gamepad.ID_UNASSOCIATED;
     }
 
-    /** Power asked for, plus the current the hub really measures (0 A means a wire/port problem). */
+    // commanded power and actual current, 0 A means a wiring problem
     private static String stageStatus(DcMotorEx motor, double power) {
         if (motor == null) return "NOT IN ROBOT CONFIG";
         if (Math.abs(power) < 0.01) return "off";

@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.teamcode.config.BlockerConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Blocker on one position servo. It stays open only while the open button is held; let go and it closes. */
+// blocker servo, open while the button is held, closed when released
 public class Blocker {
     private final Servo servo;
     private boolean open;
@@ -16,7 +16,7 @@ public class Blocker {
         apply();
     }
 
-    /** Pass the raw button state every loop (also applies Dashboard position changes right away). */
+    // call every loop with the button
     public void setOpen(boolean open) {
         this.open = open;
         apply();

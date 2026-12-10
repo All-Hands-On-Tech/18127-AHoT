@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.teamcode.config.IntakeConfig;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Two intake stages, each with its own power and direction, and each commanded on its own. */
+// two intake stages that can run separately
 public class Intake {
     private final DcMotorEx stage1;
     private final DcMotorEx stage2;
@@ -18,17 +18,17 @@ public class Intake {
         stage2 = hardware.intakeStage2;
     }
 
-    /** Both stages together. Command in range [-1, 1], positive pulls game elements in. */
+    // both stages, -1 to 1, positive pulls in
     public void update(double command) {
         update(command, command);
     }
 
-    /** Each stage on its own. Commands in range [-1, 1], positive pulls game elements in. */
+    // each stage separately, -1 to 1, positive pulls in
     public void update(double stage1Command, double stage2Command) {
         update(stage1Command, stage2Command, false);
     }
 
-    /** Intake update that automatically lowers forward intake power while the shooter is running. */
+    // slows the intake down while the shooter is on
     public void update(double stage1Command, double stage2Command, boolean shooterOn) {
         stage1Command = Range.clip(stage1Command, -1.0, 1.0);
         stage2Command = Range.clip(stage2Command, -1.0, 1.0);

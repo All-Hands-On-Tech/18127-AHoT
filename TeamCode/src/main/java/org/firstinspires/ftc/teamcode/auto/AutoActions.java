@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.auxiliary.Turret;
 import org.firstinspires.ftc.teamcode.config.Alliance;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
-/** Shared mechanism commands used by every auto state machine. */
+// mechanism commands shared by all the autos
 public class AutoActions {
     private final Intake intake;
     private final Shooter shooter;
@@ -19,9 +19,11 @@ public class AutoActions {
     private final Follower follower;
     private final FlowerMech flower;
     private final Blocker blocker;
+    private final Alliance alliance;
 
-    public AutoActions(RobotHardware hardware, Follower follower) {
+    public AutoActions(RobotHardware hardware, Follower follower, Alliance alliance) {
         this.follower = follower;
+        this.alliance = alliance;
         intake = new Intake(hardware);
         shooter = new Shooter(hardware);
         turret = new Turret(hardware);
@@ -43,10 +45,10 @@ public class AutoActions {
         shooter.update();
     }
 
-    /** Aims at the closer red hive using Pedro's pose. All the Autos are red. */
+    // aim at the closer hive for our alliance
     public void turretHold() {
         Pose pose = follower.pose();
-        turret.track(pose.x(), pose.y(), pose.heading(), Alliance.RED);
+        turret.track(pose.x(), pose.y(), pose.heading(), alliance);
     }
 
     public void turretOff() { turret.manual(false, false); }
@@ -54,7 +56,7 @@ public class AutoActions {
     public void flowerDown() { flower.setDown(true); }
     public void flowerUp() { flower.setDown(false); }
 
-    /** Open the blocker and keep it open until blockerDown(). */
+    // stays open until blockerDown()
     public void blockerUp() { blocker.setOpen(true); }
     public void blockerDown() { blocker.setOpen(false); }
 

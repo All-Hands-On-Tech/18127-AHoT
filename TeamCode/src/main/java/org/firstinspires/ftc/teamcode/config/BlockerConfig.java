@@ -2,10 +2,8 @@ package org.firstinspires.ftc.teamcode.config;
 
 import com.acmerobotics.dashboard.config.Config;
 
-/**
- * Blocker servo positions, 0.0 to 1.0. Changes apply live.
- * The blocker is closed at rest and open only while driver 2 holds A. If it moves the wrong way, swap the two numbers.
- */
+// blocker servo positions (0-1). closed by default, open while driver 2 holds A
+// swap the numbers if it goes the wrong way
 @Config("06 Blocker")
 public final class BlockerConfig {
     private BlockerConfig() {}

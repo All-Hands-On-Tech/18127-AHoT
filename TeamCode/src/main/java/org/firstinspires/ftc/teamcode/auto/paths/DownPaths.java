@@ -1,13 +1,17 @@
 package org.firstinspires.ftc.teamcode.auto.paths;
 
+// paste the visualizer export below this line, then rename "public class Paths" to "public class DownPaths"
+
+import static com.pedropathing.api.Paths.*;
+import com.pedropathing.api.Paths;
+
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.pedropathing.paths.interpolator.Interpolator;
 
-import static com.pedropathing.api.Paths.curve;
-import static com.pedropathing.api.Paths.line;
+public class DownPaths {
 
-public class RedDownPaths {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(58.2874, 133.4423, 270);
@@ -20,21 +24,19 @@ public class RedDownPaths {
     private final Pose point4 = poseFactory.of(10.75, 117.75, 180);
     private final Pose point4Control1 = poseFactory.of(48.75, 117.75, 0);
 
-    public Pose startPose() { return start; }
-
     public Path path1() {
-        return line(start, path1).linear(start, path1);
+        return Paths.line(start, path1).linear(start, path1);
     }
 
     public Path path2() {
-        return curve(point2Start, point2Control1, point2).linear(point2Start, point2);
+        return Paths.curve(point2Start, point2Control1, point2).linear(point2Start, point2);
     }
 
     public Path path3() {
-        return line(point3Start, point3).linear(point3Start, point3);
+        return Paths.line(point3Start, point3).linear(point3Start, point3);
     }
 
     public Path path4() {
-        return curve(point3, point4Control1, point4).tangent();
+        return Paths.curve(point3, point4Control1, point4).tangent();
     }
 }

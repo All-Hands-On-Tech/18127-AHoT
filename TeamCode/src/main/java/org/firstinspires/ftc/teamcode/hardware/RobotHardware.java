@@ -10,12 +10,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
-/**
- * Hardware devices used by TeleOp. A device whose name is not in the robot
- * configuration is left null and listed by missingDevices().
- * Drive motor directions and the Pinpoint belong to Pedro (pedro/Constants.java). Other mechanisms apply their own
- * directions from Dashboard every loop.
- */
+// all the hardware. anything missing from the config is null and shows up in missingDevices()
+// drive motors and pinpoint are set up in pedro/Constants.java
 public class RobotHardware {
     public final DcMotorEx frontLeft;
     public final DcMotorEx frontRight;
@@ -30,7 +26,7 @@ public class RobotHardware {
     public final Servo flowerServoLeft;
     public final Servo flowerServoRight;
     public final Servo blockerServo;
-    /** Through Bore encoder on the back_left port. Falls back to the back_left motor object if not found by name. */
+    // through bore plugged into the back_left port, uses the back_left motor if the name isnt found
     public final DcMotorEx turretEncoder;
 
     public RobotHardware(HardwareMap map) {
@@ -78,19 +74,19 @@ public class RobotHardware {
         motor.setZeroPowerBehavior(zeroPower);
     }
 
-    /** Makes sure a servo's signal is switched on (an earlier run may have left it off). */
+    // turn the servo signal back on in case a past run turned it off
     private static void enablePwm(Object servo) {
         if (servo instanceof PwmControl) ((PwmControl) servo).setPwmEnable();
     }
 
-    /** Sets a motor's direction. Cheap enough to call every loop so Dashboard changes apply live. */
+    // fine to call every loop so dashboard changes show up live
     public static void setReversed(DcMotorEx motor, boolean reversed) {
         if (motor != null) {
             motor.setDirection(reversed ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         }
     }
 
-    /** Names that were not found in the robot configuration. */
+    // config names that werent found
     public String missingDevices() {
         StringBuilder sb = new StringBuilder();
         check(sb, frontLeft, HardwareNames.DRIVE_FRONT_LEFT);
