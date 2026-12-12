@@ -16,14 +16,14 @@ public class UpPaths {
 
     private final Pose start = poseFactory.of(54.7053, 8.1294, 90);
     private final Pose path1 = poseFactory.of(56.5733, 14.4065, 90);
-    private final Pose point2 = poseFactory.of(25.4523, 46.75, 0);
-    private final Pose point2Segment2Start = poseFactory.of(25.4523, 46.75, -46.1035);
-    private final Pose point2Segment2End = poseFactory.of(25.4523, 46.75, 0);
-    private final Pose point3Start = poseFactory.of(25.4523, 46.75, 0);
-    private final Pose point3 = poseFactory.of(17.8918, 46.846, 0);
+    private final Pose point2 = poseFactory.of(30.5761, 46.201, 0);
+    private final Pose point2Segment2Start = poseFactory.of(30.5761, 46.201, -50.7284);
+    private final Pose point2Segment2End = poseFactory.of(30.5761, 46.201, 0);
+    private final Pose point3Start = poseFactory.of(30.5761, 46.201, 0);
+    private final Pose point3 = poseFactory.of(15.3298, 46.5715, 0);
     private final Pose point4 = poseFactory.of(56.1742, 14.7242, 90);
     private final Pose point4Control1 = poseFactory.of(56.9236, 31.5654, 0);
-    private final Pose point4Segment2Start = poseFactory.of(56.1742, 14.7242, -62.6484);
+    private final Pose point4Segment2Start = poseFactory.of(56.1742, 14.7242, -60.1289);
     private final Pose point4Segment2End = poseFactory.of(56.1742, 14.7242, 90);
     private final Pose point5 = poseFactory.of(11.4561, 92.5993, 90.2709);
     private final Pose point5Control1 = poseFactory.of(19.3899, 52.6294, 0);

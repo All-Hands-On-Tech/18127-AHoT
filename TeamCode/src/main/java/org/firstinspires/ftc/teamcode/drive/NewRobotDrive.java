@@ -52,6 +52,7 @@ public class NewRobotDrive extends OpMode {
     private boolean startFromAuto;
     private boolean turretTracking = true;
     private boolean lastDpadUp;
+    private final com.qualcomm.robotcore.util.ElapsedTime shootTimer = new com.qualcomm.robotcore.util.ElapsedTime();
     private boolean lastDpadLeft;
     private boolean lastDpadRight;
     private boolean lastSquareHeading;
@@ -186,14 +187,18 @@ public class NewRobotDrive extends OpMode {
 
     private void updateMechanisms(Pose pose) {
         boolean shooterOn = gamepad1.right_trigger > ShooterConfig.TRIGGER_THRESHOLD;
+        if (shooterOn && !shooter.isEnabled()) shootTimer.reset();
         shooter.setEnabled(shooterOn);
         shooter.update();
+
+        // holding RT spins up, then after FEED_DELAY runs both intake stages to feed
+        boolean autoFeed = shooterOn && shootTimer.seconds() >= ShooterConfig.FEED_DELAY;
 
         if (gamepad1.left_trigger > IntakeConfig.TRIGGER_DEADBAND) {
             intake.update(-1.0); // eject: both stages backwards
         } else {
-            intake.update(gamepad1.left_bumper ? 1.0 : 0.0,
-                    gamepad1.right_bumper ? 1.0 : 0.0, shooterOn);
+            intake.update(gamepad1.left_bumper || autoFeed ? 1.0 : 0.0,
+                    gamepad1.right_bumper || autoFeed ? 1.0 : 0.0, shooterOn);
         }
 
         if (gamepad2.dpad_up && !lastDpadUp) {
@@ -234,6 +239,7 @@ public class NewRobotDrive extends OpMode {
         }
         telemetry.addData("Turret angle deg (+ = right) / ticks", String.format(Locale.US, "%+.1f / %+d",
                 turret.getTurretAngleDeg(), turret.getEncoderTicks()));
+        if (turret.atLimit()) telemetry.addLine("Turret at rotation limit");
         telemetry.addData("Turret speed deg/s (tune feedforward)", String.format(Locale.US, "%+.1f",
                 turret.getTurretSpeedDegPerSec()));
         telemetry.addData("Turret power L/R", String.format(Locale.US, "%+.2f / %+.2f",
@@ -245,6 +251,8 @@ public class NewRobotDrive extends OpMode {
                 shooter.isEnabled() ? "ON - %.0f/%.0f/%.0f RPM (L/R/target)"
                         : "OFF - %.0f/%.0f/%.0f RPM (L/R/target)",
                 shooter.getLeftRpm(), shooter.getRightRpm(), shooter.getTargetRpm()));
+        telemetry.addData("Shooter power L/R / balance", String.format(Locale.US, "%.2f / %.2f / %+.3f",
+                shooter.getLeftPower(), shooter.getRightPower(), shooter.getBalanceTrim()));
 
         TelemetryPacket packet = new TelemetryPacket();
         packet.put("Robot X (in)", pose.x());

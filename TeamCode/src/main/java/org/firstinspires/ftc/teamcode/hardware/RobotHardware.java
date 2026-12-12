@@ -52,8 +52,9 @@ public class RobotHardware {
         configureMotor(backRight, DcMotor.ZeroPowerBehavior.BRAKE);
         configureMotor(intakeStage1, DcMotor.ZeroPowerBehavior.BRAKE);
         configureMotor(intakeStage2, DcMotor.ZeroPowerBehavior.BRAKE);
-        configureVelocityMotor(shooterLeft, DcMotor.ZeroPowerBehavior.FLOAT);
-        configureVelocityMotor(shooterRight, DcMotor.ZeroPowerBehavior.FLOAT);
+        // shooter speed control is done in Shooter.java so both motors always get the same power
+        configureMotor(shooterLeft, DcMotor.ZeroPowerBehavior.FLOAT);
+        configureMotor(shooterRight, DcMotor.ZeroPowerBehavior.FLOAT);
 
         enablePwm(flowerServoLeft);
         enablePwm(flowerServoRight);

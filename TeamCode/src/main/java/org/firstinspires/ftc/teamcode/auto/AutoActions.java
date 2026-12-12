@@ -1,14 +1,10 @@
 package org.firstinspires.ftc.teamcode.auto;
 
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
-
 import org.firstinspires.ftc.teamcode.auxiliary.Blocker;
 import org.firstinspires.ftc.teamcode.auxiliary.FlowerMech;
 import org.firstinspires.ftc.teamcode.auxiliary.Intake;
 import org.firstinspires.ftc.teamcode.auxiliary.Shooter;
 import org.firstinspires.ftc.teamcode.auxiliary.Turret;
-import org.firstinspires.ftc.teamcode.config.Alliance;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 
 // mechanism commands shared by all the autos
@@ -16,14 +12,10 @@ public class AutoActions {
     private final Intake intake;
     private final Shooter shooter;
     private final Turret turret;
-    private final Follower follower;
     private final FlowerMech flower;
     private final Blocker blocker;
-    private final Alliance alliance;
 
-    public AutoActions(RobotHardware hardware, Follower follower, Alliance alliance) {
-        this.follower = follower;
-        this.alliance = alliance;
+    public AutoActions(RobotHardware hardware) {
         intake = new Intake(hardware);
         shooter = new Shooter(hardware);
         turret = new Turret(hardware);
@@ -32,6 +24,7 @@ public class AutoActions {
     }
 
     public void intakeIn() { intake.update(1.0); }
+    public void intakeIn(double power) { intake.update(power); }
     public void intakeOut() { intake.update(-1.0); }
     public void intakeOff() { intake.update(0.0); }
 
@@ -45,12 +38,8 @@ public class AutoActions {
         shooter.update();
     }
 
-    // aim at the closer hive for our alliance
-    public void turretHold() {
-        Pose pose = follower.pose();
-        turret.track(pose.x(), pose.y(), pose.heading(), alliance);
-    }
-
+    // turret isn't used in auto. no power means it stays where it started,
+    // so it works like a fixed shooter
     public void turretOff() { turret.manual(false, false); }
 
     public void flowerDown() { flower.setDown(true); }
@@ -61,8 +50,11 @@ public class AutoActions {
     public void blockerDown() { blocker.setOpen(false); }
 
     public void update() {
-        turretHold();
+        turretOff();
         shooter.update();
+        // resend servo positions every loop like teleop does, sending them once wasn't moving the flower
+        flower.setDown(flower.isDown());
+        blocker.setOpen(blocker.isOpen());
     }
 
     public void stop() {

@@ -9,7 +9,7 @@ public final class IntakeConfig {
 
     // power while the bumper is held (1.0 = full)
     public static double STAGE_1_POWER = 1.0;
-    public static double STAGE_2_POWER = 1.0;
+    public static double STAGE_2_POWER = 0.8;
 
     // flip if a stage spins the wrong way
     public static boolean STAGE_1_REVERSED = false;

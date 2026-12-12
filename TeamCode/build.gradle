@@ -1,4 +1,19 @@
+// Sloth's Load plugin (needed for the deploySloth task)
+buildscript {
+    repositories {
+        mavenCentral()
+        google()
+        maven {
+            url "https://repo.dairy.foundation/releases"
+        }
+    }
+    dependencies {
+        classpath "dev.frozenmilk:Load:0.3.2"
+    }
+}
+
 apply plugin: 'com.android.application'
+apply plugin: 'dev.frozenmilk.sinister.sloth.load'
 
 //
 // build.gradle in TeamCode
@@ -24,7 +39,15 @@ android {
     }
 }
 
+repositories {
+    maven {
+        url = "https://repo.dairy.foundation/releases"
+    }
+}
+
 dependencies {
     implementation project(':FtcRobotController')
+    implementation "dev.frozenmilk.sinister:Sloth:0.3.2"
+    // sloth version of ftc dashboard, don't add the normal dashboard too
     implementation "com.acmerobotics.slothboard:dashboard:0.3.2+0.6.0"
 }

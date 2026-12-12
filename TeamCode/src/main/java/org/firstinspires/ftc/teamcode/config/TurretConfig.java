@@ -31,6 +31,12 @@ public final class TurretConfig {
     // turret pivot offset from robot center in inches, + is left
     public static double PIVOT_LEFT_IN = 0.0;
 
+    // rotation limits, degrees from center (0 = where it was at init)
+    // the turret won't drive past these in manual or tracking. needs the encoder
+    public static boolean LIMITS_ENABLED = true;
+    public static double MIN_ANGLE_DEG = -20.0;
+    public static double MAX_ANGLE_DEG = 20.0;
+
     // manual
     // power for dpad control
     public static double MANUAL_POWER = 1.0;

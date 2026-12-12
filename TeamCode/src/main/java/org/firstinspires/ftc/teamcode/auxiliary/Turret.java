@@ -141,6 +141,7 @@ public class Turret {
         double maxPower = Math.max(0.0, TurretConfig.AIM_MAX_POWER);
         power = Range.clip(power, -maxPower, maxPower);
 
+        power = applyLimits(power); // before the stall check so sitting at a limit isn't a "stall"
         checkStall(power);
         setPower(fault != null ? 0.0 : power);
     }
@@ -195,10 +196,43 @@ public class Turret {
         lastRateSec = now;
     }
 
-    // angles repeat every 360, so pick the one closest to where the turret is now
+    // angles repeat every 360, so pick the one closest to where the turret is now.
+    // with limits on, only pick from the ones inside the limits, and if none fit
+    // aim at whichever limit is closest
     private double fitToTravel(double desired) {
         int turns = (int) Math.round((angleDeg - desired) / 360.0);
-        return desired + 360.0 * turns;
+        double best = desired + 360.0 * turns;
+        if (!limitsOn()) return best;
+
+        double min = TurretConfig.MIN_ANGLE_DEG;
+        double max = TurretConfig.MAX_ANGLE_DEG;
+        boolean found = false;
+        for (int k = turns - 2; k <= turns + 2; k++) {
+            double candidate = desired + 360.0 * k;
+            if (candidate < min || candidate > max) continue;
+            if (!found || Math.abs(candidate - angleDeg) < Math.abs(best - angleDeg)) {
+                best = candidate;
+                found = true;
+            }
+        }
+        return found ? best : Range.clip(best, min, max);
+    }
+
+    private boolean limitsOn() {
+        return TurretConfig.LIMITS_ENABLED && encoder != null
+                && TurretConfig.MIN_ANGLE_DEG < TurretConfig.MAX_ANGLE_DEG;
+    }
+
+    // stops any power that would push past a limit. driving back toward center is still allowed
+    private double applyLimits(double power) {
+        if (!limitsOn()) return power;
+        if (power > 0.0 && angleDeg >= TurretConfig.MAX_ANGLE_DEG) return 0.0;
+        if (power < 0.0 && angleDeg <= TurretConfig.MIN_ANGLE_DEG) return 0.0;
+        return power;
+    }
+
+    public boolean atLimit() {
+        return limitsOn() && (angleDeg >= TurretConfig.MAX_ANGLE_DEG || angleDeg <= TurretConfig.MIN_ANGLE_DEG);
     }
 
     // catches a flipped ENCODER_REVERSED or a stuck turret so it doesnt slam into its stop at full power
@@ -286,6 +320,7 @@ public class Turret {
     }
 
     private void setPower(double power) {
+        power = applyLimits(power);
         leftPower = power;
         rightPower = TurretConfig.RIGHT_REVERSED ? -power : power;
         if (left != null) left.setPower(leftPower);
