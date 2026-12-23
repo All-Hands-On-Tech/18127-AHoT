@@ -1,4 +1,4 @@
-package rookie_botmechanisms;
+package org.firstinspires.ftc.teamcode.rookie_botmechanisms;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;

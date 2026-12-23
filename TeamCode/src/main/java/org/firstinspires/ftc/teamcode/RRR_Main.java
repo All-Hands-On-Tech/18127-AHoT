@@ -1,33 +1,45 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import org.firstinspires.ftc.teamcode.rookie_botmechanisms.Intake;
+import org.firstinspires.ftc.teamcode.rookie_botmechanisms.FieldCentricDrive;
+@TeleOp(name = "RRR Main")
+public class RRR_Main extends LinearOpMode {
 
-import rookie_botmechanisms.Auxiliaries;
-import rookie_botmechanisms.FieldCentricDrive;
-
-public class RRR_Main extends OpMode {
-
-    FieldCentricDrive drive = new FieldCentricDrive();
-    Auxiliaries intake = new Auxiliaries();
-    double y, rx, x;
     @Override
-    public void init() {
+    public void runOpMode() {
+        // Initialization
+        FieldCentricDrive drive = new FieldCentricDrive();
+        Intake newintake = new Intake();
+        double y, rx, x;
+        boolean intakeRunning = false;
+        boolean outtakeRunning = false;
+
+        // initialization
         drive.init(hardwareMap);
-        intake.init(hardwareMap);
-    }
+        newintake.init(hardwareMap);
 
+        waitForStart();
 
-    @Override
-    public void loop() {
-        y = gamepad1.left_stick_y;
-        rx = gamepad1.left_stick_x;
-        x = gamepad1.right_stick_x;
+        while (opModeIsActive()) {
+            y = gamepad1.left_stick_y;
+            rx = gamepad1.left_stick_x;
+            x = gamepad1.right_stick_x;
 
-        drive.driveFieldRelative(y, rx, x);
+            drive.driveFieldRelative(y, rx, x);
 
-        if (gamepad1.rightBumperWasPressed())
-        {
-            Auxiliaries.intake();
+            if (gamepad1.rightBumperWasPressed()) {
+                intakeRunning = !intakeRunning;
+            }
+
+            if (intakeRunning) {
+                newintake.intake(); // Calls the function from Intake.java
+            }
+            else
+            {
+                newintake.stop();
+            }
         }
     }
 }
