@@ -1,13 +1,11 @@
 package org.firstinspires.ftc.teamcode.rookie_botmechanisms;
 
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Intake {
 
     private DcMotor IntakeMotorLeft, IntakeMotorRight;
-    private CRServo FlowerRight, FlowerLeft;
 
     // initialization
     public void init(HardwareMap haMap) {

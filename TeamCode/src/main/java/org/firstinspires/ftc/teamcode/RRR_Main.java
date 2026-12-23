@@ -12,6 +12,7 @@ public class RRR_Main extends LinearOpMode {
         // Initialization
         FieldCentricDrive drive = new FieldCentricDrive();
         Intake newintake = new Intake();
+        Intake newouttake = new Intake();
         double y, rx, x;
         boolean intakeRunning = false;
         boolean outtakeRunning = false;
@@ -19,6 +20,7 @@ public class RRR_Main extends LinearOpMode {
         // initialization
         drive.init(hardwareMap);
         newintake.init(hardwareMap);
+        newouttake.init(hardwareMap);
 
         waitForStart();
 
@@ -39,6 +41,16 @@ public class RRR_Main extends LinearOpMode {
             else
             {
                 newintake.stop();
+            }
+
+            if (gamepad1.leftBumperWasPressed()) {
+                outtakeRunning = !outtakeRunning;
+            }
+            if (outtakeRunning) {
+                newouttake.intake();
+            }
+            else {
+                newouttake.stop();
             }
         }
     }
