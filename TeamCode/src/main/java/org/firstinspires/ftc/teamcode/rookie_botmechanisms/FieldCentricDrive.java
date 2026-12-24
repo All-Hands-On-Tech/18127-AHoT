@@ -22,6 +22,8 @@ public class FieldCentricDrive {
         // mecanum wheel orientation
         FrontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         BackLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        FrontRightDrive.setDirection(DcMotor.Direction.FORWARD);
+        BackRightDrive.setDirection(DcMotor.Direction.FORWARD);
 
         FrontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         BackLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
