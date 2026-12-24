@@ -43,10 +43,87 @@ public class RRR_Main extends OpMode {
         rx = gamepad1.left_stick_x;
         x = gamepad1.right_stick_x;
 
+
+        // control hub speaking
+        boolean wasYPressed = false;
+
+        boolean isYPressed = gamepad1.y;
+
+        if (isYPressed && !wasYPressed) {
+            telemetry.speak("I recently invented a new surgery robot.\n" +
+                    "-Currently it only operates on batteries\n" +
+                    "Why did the FLL team need a boat?\n" +
+                    "-To test their row-bot\n" +
+                    "Why don’t robots have any brothers?\n" +
+                    "-They only have trans-sisters\n" +
+                    "What’s a robots favorite music genre\n" +
+                    "-Heavy metal\n" +
+                    "Why did the robot go to the shoe store\n" +
+                    "-to get rebooted\n" +
+                    "What’s a robots favorite animal?\n" +
+                    "-A cow-culator\n" +
+                    "Why do robots like pancakes?\n" +
+                    "-They are batter-y\n" +
+                    "What’s a robots favorite snack?\n" +
+                    "-Micro-chips\n" +
+                    "Why did the robot sneeze?\n" +
+                    "-It had a computer virus\n" +
+                    "Why don’t robots get scared?\n" +
+                    "-They have nerves of steel\n" +
+                    "Why was the robot tired when it got out of the car?\n" +
+                    "-It had a hard drive\n" +
+                    "Why did the robot have to practice?\n" +
+                    "-It was a bit rusty\n" +
+                    "Why was the robot dog itchy?\n" +
+                    "-It had roboticks\n" +
+                    "Why do you call a robot that drives a car?\n" +
+                    "-A road-bot\n" +
+                    "Where does the robot go for vacation?\n" +
+                    "-Wireland\n" +
+                    "-Bots-wanna\n" +
+                    "Why was the robot mechanic never lonely?\n" +
+                    "-He could always make new friends\n" +
+                    "What do you call a frozen robot?\n" +
+                    "-An ice-borg\n" +
+                    "A robot was accused of stealing power for his batteries, do you wanna know his response?\n" +
+                    "    guilty as charged\n" +
+                    "What is a robots favorite dessert\n" +
+                    "    raspberry pi\n" +
+                    "Why did the robot get angry?\n" +
+                    "    everyone kept pushing its buttons\n" +
+                    "People are always shocked when they find out I don’t know how to wire a robot.\n" +
+                    "How do you know when a robot is out of batteries?\n" +
+                    "-it losses its spark\n" +
+                    "I’m trying to to think of a good wiring joke, but I keep coming up short\n" +
+                    "Do you know why the robot is veering left?\n" +
+                    "    someone didn’t program it right\n" +
+                    "Why did the robot steal a power cord?\n" +
+                    "    it was re-volting\n" +
+                    "What did the robotic frog say?\n" +
+                    "    rivet rivet\n" +
+                    "How do you control a robotic pirate?\n" +
+                    "    Arggg-taficial intelligence\n" +
+                    "What do you call a bored robot?\n" +
+                    "    A sigh borg\n" +
+                    "What do you call an invisible robot?\n" +
+                    "    C-through P0\n" +
+                    "Why did the programmer steal my keyboard?\n" +
+                    "    They wanted to take Ctrl\n" +
+                    "Did you hear about my robot that can turn in a tractor?\n" +
+                    "    it’s a trans-farmer\n" +
+                    "Why did the cat attack the computer?\n" +
+                    "    it was going after the mouse");
+        }
+        wasYPressed = isYPressed;
+
+
+
+
         drive.driveFieldRelative(y, rx, x);
 
         if (gamepad1.rightBumperWasPressed()) {
             intakeRunning = !intakeRunning;
+            telemetry.speak("Intake on.");
         }
 
         if (intakeRunning) {
@@ -59,6 +136,7 @@ public class RRR_Main extends OpMode {
 
         if (gamepad1.leftBumperWasPressed()) {
             outtakeRunning = !outtakeRunning;
+            telemetry.speak("Out-take on.");
         }
         if (outtakeRunning) {
             newouttake.intake();
