@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+
+import org.firstinspires.ftc.teamcode.rookie_botmechanisms.FlowerMech;
 import org.firstinspires.ftc.teamcode.rookie_botmechanisms.Intake;
 import org.firstinspires.ftc.teamcode.rookie_botmechanisms.FieldCentricDrive;
 import org.firstinspires.ftc.teamcode.rookie_botmechanisms.Turret;
@@ -11,8 +13,9 @@ public class RRR_Main extends OpMode {
     boolean intakeRunning = false;
     boolean outtakeRunning = false;
     FieldCentricDrive drive = new FieldCentricDrive();
-    Intake newintake = new Intake();
-    Intake newouttake = new Intake();
+    Intake intake = new Intake();
+
+    FlowerMech flowerMech = new FlowerMech();
     //private AprilTagWebcam aprilTagWebcam = new AprilTagWebcam();
     /*private Turret turret = new Turret();
 
@@ -26,8 +29,8 @@ public class RRR_Main extends OpMode {
     public void init() {
         // initialization
         drive.init(hardwareMap);
-        newintake.init(hardwareMap);
-        newouttake.init(hardwareMap);
+        intake.init(hardwareMap);
+        flowerMech.init(hardwareMap);
         //aprilTagWebcam.init(HardwareMap, telemetry);
         //turret.init(hardwareMap);
 
@@ -38,9 +41,14 @@ public class RRR_Main extends OpMode {
         //turret.resetTimer();
         telemetry.speak("Hello.");
     }
+
+    int speakingcount = 0;
     @Override
     public void loop() {
-        telemetry.speak("I will be your robot today.");
+        if (speakingcount == 0) {
+            telemetry.speak("I will be your robot today.");
+            speakingcount++;
+        }
         y = gamepad1.left_stick_y;
         rx = gamepad1.left_stick_x;
         x = gamepad1.right_stick_x;
@@ -123,28 +131,56 @@ public class RRR_Main extends OpMode {
 
         drive.driveFieldRelative(y, rx, x);
 
-        if (gamepad1.rightBumperWasPressed()) {
-            intakeRunning = !intakeRunning;
+        // intake
+        boolean intake_on = false;
+        boolean outtake_on = false;
+        if (gamepad1.rightBumperWasPressed() && (intake_on == false)) {
+            intake.intake();
             telemetry.speak("Intake on.");
+            telemetry.addLine("Intake on.");
+            intake_on = true;
+            if (outtake_on == true) {
+                outtake_on = false;
+            }
         }
-
-        if (intakeRunning) {
-            newintake.intake(); // Calls the function from Intake.java
+        else if (gamepad1.rightBumperWasPressed() && (intake_on == true)) {
+            intake.stop();
+            telemetry.speak("Intake off.");
+            telemetry.addLine("Intake off.");
+            intake_on = false;
         }
-        else
-        {
-            newintake.stop();
-        }
-
-        if (gamepad1.leftBumperWasPressed()) {
-            outtakeRunning = !outtakeRunning;
+        if (gamepad1.leftBumperWasPressed() && (outtake_on == false)) {
+            intake.outtake();
             telemetry.speak("Out-take on.");
+            telemetry.addLine("Outtake on.");
+            if (intake_on == true)
+            {
+                intake_on = false;
+            }
+            outtake_on = true;
         }
-        if (outtakeRunning) {
-            newouttake.intake();
+        else if (gamepad1.leftBumperWasPressed() && (outtake_on == true)) {
+            intake.stop();
+            telemetry.speak("Out-take off.");
+            telemetry.addLine("Outtake off");
+            outtake_on = false;
+        }
+
+        // flower mech
+
+        boolean flowerdown = false;
+        if (gamepad2.rightBumperWasPressed() && (flowerdown == false))
+        {
+            flowerMech.FlowerDown();
+            flowerdown = true;
+        }
+        else if (gamepad2.rightBumperWasPressed() && (flowerdown == true))
+        {
+            flowerMech.FlowerUp();
+            flowerdown = false;
         }
         else {
-            newouttake.stop();
+            telemetry.addLine("Flower Mech's messed up. IF ALL ELSE FAILS, if it's stuck down, smash it off or just play defense.");
         }
         //aprilTagWebcam.update();
        // AprilTagDetection id20 = aprilTagWebcam.getTagBySpecificID(20);
