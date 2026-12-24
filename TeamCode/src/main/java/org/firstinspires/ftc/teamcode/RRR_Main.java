@@ -36,9 +36,11 @@ public class RRR_Main extends OpMode {
 
     public void start() {
         //turret.resetTimer();
+        telemetry.speak("Hello.");
     }
     @Override
     public void loop() {
+        telemetry.speak("I will be your robot today.");
         y = gamepad1.left_stick_y;
         rx = gamepad1.left_stick_x;
         x = gamepad1.right_stick_x;
